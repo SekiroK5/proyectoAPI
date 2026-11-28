@@ -1,5 +1,6 @@
 package com.proyecto.servicios.dto.request;
 
+import com.proyecto.servicios.validation.ValidacionPatrones;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.proyecto.servicios.util.Texto;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -34,7 +35,7 @@ public class VerificacionReferenciaRequest {
 
     @Schema(description = "Referencia del recibo: número de cliente, contrato, teléfono o código de barras", example = "5610440665")
     @NotEmpty(message = "La referencia es obligatoria.")
-    @Pattern(regexp = "^[A-Za-z0-9-]{1,100}$", message = "La referencia debe tener de 1 a 100 caracteres (letras, números o '-').")
+    @Pattern(regexp = ValidacionPatrones.REFERENCIA, message = "La referencia debe tener de 4 a 60 caracteres (letras, números, '-' o '_') y no puede ser solo ceros.")
     private String referencia;
 
     public void setReferencia(String referencia) {

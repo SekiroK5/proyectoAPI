@@ -28,6 +28,13 @@ public class RegistroDepositos {
         this.depositoRepository = depositoRepository;
     }
 
+    /** Total depositado a la cuenta en el mes en curso. */
+    public BigDecimal depositadoEnElMes(Integer cuentaId) {
+        java.time.LocalDateTime inicioMes = java.time.LocalDate.now(java.time.ZoneId.systemDefault()).withDayOfMonth(1).atStartOfDay();
+        BigDecimal suma = depositoRepository.sumarDesde(cuentaId, inicioMes);
+        return suma == null ? BigDecimal.ZERO : suma;
+    }
+
     /** @return el deposito registrado, o vacio si la cuenta ya no esta activa al bloquearla */
     @Transactional("sfTransactionManager")
     public Optional<Deposito> depositar(Integer cuentaId, BigDecimal monto) {

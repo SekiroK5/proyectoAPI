@@ -5,6 +5,7 @@ import { catalogo } from '../api/servicios'
 import type { Producto } from '../api/tipos'
 import { Aviso, Logo, Vacio, dinero } from '../components/Comunes'
 import { Icono } from '../components/Iconos'
+import { useSesion } from '../sesion/Sesion'
 
 type Filtro = 'TODOS' | 'RECARGA' | 'PAGO_SERVICIO'
 
@@ -14,6 +15,11 @@ const TIPOS: { valor: Filtro; texto: string }[] = [
   { valor: 'RECARGA', texto: 'Recargas y PINes' },
   { valor: 'PAGO_SERVICIO', texto: 'Pago de servicios' },
 ]
+
+/** Búsqueda: máximo 60 caracteres y solo letras, números, espacios y . , & - _ / # ( ) (se quitan los demás). */
+function limpiarBusqueda(texto: string): string {
+  return texto.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,&\-_/#()]/g, '').slice(0, 60)
+}
 
 /** Etiqueta del tipo de producto en la tarjeta del catálogo. */
 function etiquetaTipo(p: Producto): string {
@@ -26,6 +32,7 @@ const normalizar = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, 
 
 /** Catálogo de GestoPago guardado por la API: logotipo, categoría, búsqueda y filtros. */
 export function Catalogo() {
+  const { sesion } = useSesion()
   const [productos, setProductos] = useState<Producto[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
@@ -67,28 +74,33 @@ export function Catalogo() {
 
   return (
     <section>
-      <div className="titulo-seccion">
+      <div className="hero">
         <div>
-          <h1>Catálogo de servicios</h1>
-          <p className="tenue">
-            {productos ? `${visibles.length.toLocaleString('es-MX')} de ${productos.length.toLocaleString('es-MX')} productos` : 'Cargando productos…'}
-          </p>
+          <span className="saludo">Hola, {sesion?.nombreUsuario}</span>
+          <h1>¿Qué vas a pagar hoy?</h1>
+        </div>
+        <label className="entrada buscador">
+          <span className="oculto-visual">Buscar</span>
+          <Icono nombre="buscar" tamanio={18} />
+          <input
+            type="search"
+            placeholder="Busca CFE, Telcel, Netflix, agua…"
+            value={busqueda}
+            onChange={(e) => setBusqueda(limpiarBusqueda(e.target.value))}
+            maxLength={60}
+          />
+        </label>
+        <div className="hero-cifras">
+          {productos
+            ? <span><strong>{visibles.length.toLocaleString('es-MX')}</strong> de {productos.length.toLocaleString('es-MX')} productos</span>
+            : <span>Cargando productos…</span>}
+          <span><Icono nombre="rayo" tamanio={16} /> Pago al instante</span>
+          <span><Icono nombre="escudo" tamanio={16} /> Doble verificación</span>
         </div>
       </div>
 
       <div className="filtros">
         <div className="fila-filtros">
-          <label className="entrada buscador">
-            <span className="oculto-visual">Buscar</span>
-            <Icono nombre="buscar" tamanio={18} />
-            <input
-              type="search"
-              placeholder="Buscar servicio, producto o categoría"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              maxLength={80}
-            />
-          </label>
           <fieldset className="chips">
             <legend className="oculto-visual">Tipo de operación</legend>
             {TIPOS.map((t) => (

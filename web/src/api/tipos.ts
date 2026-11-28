@@ -55,6 +55,9 @@ export interface TokenRespuesta {
   expiraEnSegundos: number
   nombreUsuario: string
   numeroCuenta: string
+  /** Token de un solo uso para renovar la sesión (rota en cada renovación). */
+  tokenRenovacion?: string
+  renovacionExpiraEnSegundos?: number
 }
 
 export type ResultadoVerificacion = 'VALIDA' | 'INVALIDA' | 'FORMATO_VALIDO'
@@ -110,6 +113,10 @@ export interface Cuenta {
   estatus: string
   fechaApertura?: string
   nombreCliente?: string
+  /** Ingreso mensual declarado: lo máximo que puede depositar en un mes. */
+  limiteDeposito?: string
+  depositadoEnElMes?: string
+  disponibleParaDepositar?: string
 }
 
 export interface Deposito {
@@ -124,7 +131,8 @@ export interface AltaCliente {
   nombre: string
   segundoNombre?: string
   apellidoPaterno: string
-  apellidoMaterno: string
+  /** Obligatorio para nacionalidad mexicana. */
+  apellidoMaterno?: string
   fechaNacimiento: string
   curp: string
   rfc: string
@@ -139,6 +147,8 @@ export interface AltaCliente {
   ocupacion: string
   empresa: string
   ingresoMensual: number
+  /** Tope del rango de ingreso elegido; el ingreso real debe caer dentro de él. */
+  rangoIngreso: number
   domicilio: {
     calle: string
     numeroExterior: string
@@ -149,4 +159,33 @@ export interface AltaCliente {
     codigoPostal: string
     pais: string
   }
+}
+
+export interface OpcionCatalogo {
+  valor: string
+  texto: string
+}
+
+export interface CatalogosPersonales {
+  sexos: OpcionCatalogo[]
+  estadosCiviles: OpcionCatalogo[]
+  nacionalidades: string[]
+  ocupaciones: string[]
+  /** Rangos de ingreso mensual: el valor es el tope del rango y limita cada depósito. */
+  rangosIngreso?: OpcionCatalogo[]
+}
+
+export interface Pais {
+  codigo: string
+  nombre: string
+}
+
+export interface CodigoPostalInfo {
+  pais: string
+  codigoPostal: string
+  estado: string | null
+  /** Municipio o alcaldía (México, con el catálogo SEPOMEX). */
+  municipio?: string | null
+  ciudad?: string | null
+  lugares: string[]
 }

@@ -46,3 +46,6 @@ config/gestopago.properties
 
 ### Variables de entorno locales ###
 .env
+
+# Catalogo de codigos postales de Correos de Mexico (se descarga aparte; ver ImportadorSepomex)
+config/sepomex/

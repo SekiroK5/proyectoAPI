@@ -5,7 +5,7 @@ import QRCode from 'qrcode'
 import { mensajeDeError } from '../api/cliente'
 import { auth } from '../api/servicios'
 import type { ConfiguracionA2F, LoginRespuesta, PasoLogin } from '../api/tipos'
-import { Aviso, CampoCodigo, CampoContrasena, Pasos } from '../components/Comunes'
+import { Aviso, CampoCodigo, CampoContrasena } from '../components/Comunes'
 import { Icono } from '../components/Iconos'
 import { PantallaAcceso } from '../components/PantallaAcceso'
 import { useSesion } from '../sesion/Sesion'
@@ -14,18 +14,17 @@ type Paso = 'credenciales' | PasoLogin
 type Metodo = 'app' | 'correo'
 
 const ESPERA_REENVIO = 60
-const INDICE_PASO: Record<Paso, number> = {
-  credenciales: 0, VERIFICAR_CORREO: 1, CONFIGURAR_A2F: 2, VERIFICAR_A2F: 2, VERIFICAR_CODIGO_CORREO: 2,
-}
 const TITULO_PASO: Record<Paso, string> = {
   credenciales: 'Bienvenido de nuevo', VERIFICAR_CORREO: 'Confirme su correo',
   CONFIGURAR_A2F: 'Segundo factor', VERIFICAR_A2F: 'Segundo factor', VERIFICAR_CODIGO_CORREO: 'Segundo factor',
 }
 
-function subtitulo(paso: Paso, metodo: Metodo): string {
+function subtitulo(paso: Paso, metodo: Metodo | null): string {
   if (paso === 'credenciales') return 'Ingrese con su usuario o correo electrónico.'
   if (paso === 'VERIFICAR_CORREO') return 'Le enviamos un código de 6 dígitos a su correo. Vence en 15 minutos.'
-  return metodo === 'correo' ? 'Escriba el código que le enviamos a su correo.' : 'Use su app autenticadora o pida un código por correo.'
+  if (metodo === 'correo') return 'Escriba el código que le enviamos a su correo.'
+  if (metodo === 'app') return 'Escriba el código de 6 dígitos que muestra su app autenticadora.'
+  return '¿Cómo quiere confirmar que es usted? Elija una opción.'
 }
 
 function textoReenvio(espera: number, enviado: boolean): string {
@@ -40,18 +39,19 @@ function textoReenvio(espera: number, enviado: boolean): string {
 export function Login() {
   const { sesion, iniciar, aviso } = useSesion()
   const ubicacion = useLocation()
-  const estado = ubicacion.state as { desde?: string; mensaje?: string; usuario?: string } | null
-  const [paso, setPaso] = useState<Paso>('credenciales')
+  const estado = ubicacion.state as { desde?: string; mensaje?: string; usuario?: string; verificar?: string } | null
+  // Recién registrado: se pide el código del correo de inmediato, sin volver a escribir la contraseña
+  const [paso, setPaso] = useState<Paso>(estado?.verificar ? 'VERIFICAR_CORREO' : 'credenciales')
   const [usuario, setUsuario] = useState(estado?.usuario ?? '')
   const [contrasena, setContrasena] = useState('')
-  const [tokenTemporal, setTokenTemporal] = useState('')
+  const [tokenTemporal, setTokenTemporal] = useState(estado?.verificar ?? '')
   const [configuracion, setConfiguracion] = useState<ConfiguracionA2F | null>(null)
   const [codigo, setCodigo] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(estado?.mensaje ?? null)
   const [enviando, setEnviando] = useState(false)
-  const [espera, setEspera] = useState(0)
-  const [metodo, setMetodo] = useState<Metodo>('app')
+  const [espera, setEspera] = useState(estado?.verificar ? ESPERA_REENVIO : 0)
+  const [metodo, setMetodo] = useState<Metodo | null>(null)
   const [codigoEnviado, setCodigoEnviado] = useState(false)
 
   useEffect(() => {
@@ -82,10 +82,6 @@ export function Login() {
   /** Aplica el siguiente paso que devolvió la API. */
   async function avanzar(datos: LoginRespuesta) {
     setTokenTemporal(datos.tokenTemporal)
-    if (datos.siguientePaso === 'CONFIGURAR_A2F') {
-      const c = await auth.configurarA2F(datos.tokenTemporal)
-      setConfiguracion(c.datos ?? null)
-    }
     if (datos.siguientePaso === 'VERIFICAR_CORREO') setEspera(ESPERA_REENVIO)
     setCodigo('')
     setPaso(datos.siguientePaso)
@@ -134,11 +130,15 @@ export function Login() {
     setEspera(ESPERA_REENVIO)
   })
 
-  function elegirMetodo(nuevo: Metodo) {
+  function elegirMetodo(nuevo: Metodo | null) {
     setMetodo(nuevo)
     setCodigo('')
     setError(null)
     if (nuevo === 'correo' && !codigoEnviado) void pedirCodigoInicioSesion()
+    // La primera vez, el QR de la app se genera solo si el usuario elige la app
+    if (nuevo === 'app' && paso === 'CONFIGURAR_A2F' && !configuracion) {
+      void ejecutar(async () => setConfiguracion((await auth.configurarA2F(tokenTemporal)).datos ?? null))
+    }
   }
 
   function volver() {
@@ -148,7 +148,7 @@ export function Login() {
     setCodigo('')
     setError(null)
     setInfo(null)
-    setMetodo('app')
+    setMetodo(null)
     setCodigoEnviado(false)
   }
 
@@ -162,7 +162,6 @@ export function Login() {
         <h1>{TITULO_PASO[paso]}</h1>
         <p className="tenue">{subtitulo(paso, metodo)}</p>
       </div>
-      <Pasos pasos={['Contraseña', 'Correo', 'Código']} actual={INDICE_PASO[paso]} />
 
       {aviso && paso === 'credenciales' && <Aviso tipo="info">{aviso}</Aviso>}
       {info && <Aviso tipo="exito">{info}</Aviso>}
@@ -176,7 +175,7 @@ export function Login() {
               <input value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" required maxLength={100} />
             </span>
           </label>
-          <CampoContrasena etiqueta="Contraseña" valor={contrasena} alCambiar={setContrasena} autoComplete="current-password" required maxLength={64} />
+          <CampoContrasena etiqueta="Contraseña" valor={contrasena} alCambiar={setContrasena} autoComplete="current-password" required maxLength={100} />
           {errorAviso}
           <button type="submit" className="boton ancho" disabled={enviando || !usuario.trim() || !contrasena}>
             {enviando ? 'Validando…' : 'Continuar'}
@@ -194,12 +193,19 @@ export function Login() {
         </FormCodigo>
       )}
 
-      {segundoFactor && <SelectorMetodo metodo={metodo} enviando={enviando} alElegir={elegirMetodo} />}
+      {segundoFactor && metodo === null && (
+        <>
+          <ElegirMetodo primeraVez={paso === 'CONFIGURAR_A2F'} enviando={enviando} alElegir={elegirMetodo} />
+          {errorAviso}
+          {botonVolver}
+        </>
+      )}
 
       {segundoFactor && metodo === 'app' && (
         <FormCodigo alEnviar={entrarConApp} etiqueta="Código de su app autenticadora" codigo={codigo} setCodigo={setCodigo}
           enviando={enviando} textoBoton="Entrar" error={errorAviso}
           encabezado={paso === 'CONFIGURAR_A2F' && configuracion && <ConfigurarApp configuracion={configuracion} />}>
+          <OtroMetodo enviando={enviando} alPulsar={() => elegirMetodo(null)} />
           {botonVolver}
         </FormCodigo>
       )}
@@ -209,6 +215,7 @@ export function Login() {
           enviando={enviando} bloqueado={!codigoEnviado} textoBoton="Entrar" error={errorAviso}>
           <BotonReenvio espera={espera} enviando={enviando} texto={textoReenvio(espera, codigoEnviado)}
             alPulsar={() => void pedirCodigoInicioSesion()} />
+          <OtroMetodo enviando={enviando} alPulsar={() => elegirMetodo(null)} />
           {botonVolver}
         </FormCodigo>
       )}
@@ -252,22 +259,38 @@ function BotonReenvio({ espera, enviando, texto, alPulsar }: Readonly<{ espera: 
   )
 }
 
-/** Elección del segundo factor: app autenticadora o código por correo. */
-function SelectorMetodo({ metodo, enviando, alElegir }: Readonly<{ metodo: Metodo; enviando: boolean; alElegir: (m: Metodo) => void }>) {
-  const opciones: { valor: Metodo; icono: 'telefono' | 'correo'; texto: string }[] = [
-    { valor: 'app', icono: 'telefono', texto: 'App autenticadora' },
-    { valor: 'correo', icono: 'correo', texto: 'Código por correo' },
+/** Primera pantalla del segundo factor: el usuario elige app autenticadora o código por correo. */
+function ElegirMetodo({ primeraVez, enviando, alElegir }: Readonly<{ primeraVez: boolean; enviando: boolean; alElegir: (m: Metodo) => void }>) {
+  const opciones: { valor: Metodo; icono: 'telefono' | 'correo'; titulo: string; detalle: string }[] = [
+    {
+      valor: 'app', icono: 'telefono', titulo: 'App autenticadora',
+      detalle: primeraVez ? 'La configuramos en un minuto con un código QR.' : 'Google Authenticator, Microsoft Authenticator u otra.',
+    },
+    { valor: 'correo', icono: 'correo', titulo: 'Código por correo', detalle: 'Le enviamos un código de 6 dígitos a su correo.' },
   ]
   return (
-    <fieldset className="segmentos">
-      <legend className="oculto-visual">Cómo recibir el código</legend>
+    <fieldset className="opciones-metodo">
+      <legend className="oculto-visual">Cómo confirmar que es usted</legend>
       {opciones.map((o) => (
-        <button key={o.valor} type="button" aria-pressed={metodo === o.valor} className={metodo === o.valor ? 'activo' : ''}
-          onClick={() => alElegir(o.valor)} disabled={enviando}>
-          <Icono nombre={o.icono} tamanio={18} /> {o.texto}
+        <button key={o.valor} type="button" className="opcion-metodo" onClick={() => alElegir(o.valor)} disabled={enviando}>
+          <span className="opcion-icono"><Icono nombre={o.icono} tamanio={22} /></span>
+          <span className="opcion-texto">
+            <strong>{o.titulo}</strong>
+            <span className="tenue chico">{o.detalle}</span>
+          </span>
+          <Icono nombre="flechaDer" tamanio={18} />
         </button>
       ))}
     </fieldset>
+  )
+}
+
+/** Regresa a la elección del método del segundo factor. */
+function OtroMetodo({ enviando, alPulsar }: Readonly<{ enviando: boolean; alPulsar: () => void }>) {
+  return (
+    <button type="button" className="enlace-boton" onClick={alPulsar} disabled={enviando}>
+      Usar otro método
+    </button>
   )
 }
 

@@ -19,6 +19,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,7 +40,7 @@ class RegistroTransaccionesTest {
 
     @BeforeEach
     void setUp() {
-        registro = new RegistroTransacciones(cuentaRepository, transaccionRepository);
+        registro = new RegistroTransacciones(cuentaRepository, transaccionRepository, mock(TicketPago.class));
         cuenta = new Cuenta();
         cuenta.setId(10);
         cuenta.setSaldo(new BigDecimal("100.00"));

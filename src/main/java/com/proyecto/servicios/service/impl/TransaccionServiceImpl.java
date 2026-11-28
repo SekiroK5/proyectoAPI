@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -39,13 +40,20 @@ public class TransaccionServiceImpl implements TransaccionService {
         this.recursos = recursos;
     }
 
+    private static final LocalDateTime INICIO = LocalDateTime.of(2000, 1, 1, 0, 0);
+    private static final LocalDateTime FIN = LocalDateTime.of(2999, 12, 31, 0, 0);
+
     @Override
     @Transactional(value = "sfTransactionManager", readOnly = true)
     public ApiResponse<PaginaResponse<TransaccionResponse>> historial(Integer clienteId, HistorialTransaccionesRequest request) {
+        // Sin fechas se usa un rango amplio; "hasta" incluye todo ese dia
+        LocalDateTime desde = request.getDesde() == null ? INICIO : request.getDesde().atStartOfDay();
+        LocalDateTime hasta = request.getHasta() == null ? FIN : request.getHasta().plusDays(1).atStartOfDay();
         Page<Transaccion> pagina = request.getEstatus() == null
-                ? transaccionRepository.findByCuenta_Cliente_Id(clienteId, request.toPageable(MAS_RECIENTE_PRIMERO))
-                : transaccionRepository.findByCuenta_Cliente_IdAndEstatus(clienteId, request.getEstatus(),
-                        request.toPageable(MAS_RECIENTE_PRIMERO));
+                ? transaccionRepository.findByCuenta_Cliente_IdAndFechaCreacionGreaterThanEqualAndFechaCreacionLessThan(
+                        clienteId, desde, hasta, request.toPageable(MAS_RECIENTE_PRIMERO))
+                : transaccionRepository.findByCuenta_Cliente_IdAndEstatusAndFechaCreacionGreaterThanEqualAndFechaCreacionLessThan(
+                        clienteId, request.getEstatus(), desde, hasta, request.toPageable(MAS_RECIENTE_PRIMERO));
         Map<String, ProductoCatalogo> catalogo = catalogoPorLlave();
         PaginaResponse<TransaccionResponse> datos = PaginaResponse.of(pagina, tx -> conServicio(tx, catalogo));
         String mensaje = datos.getTotalElementos() == 0

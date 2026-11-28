@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 @NoArgsConstructor
 public class DomicilioUpdateRequest {
 
-    @Size(min = 1, max = 100, message = "La calle debe tener entre 1 y 100 caracteres.")
+    @Size(min = 3, max = 100, message = "La calle debe tener de 3 a 100 caracteres.")
     @Pattern(regexp = ValidacionPatrones.TEXTO_NO_VACIO, message = "La calle no puede contener solo espacios.")
     private String calle;
 
@@ -45,11 +45,11 @@ public class DomicilioUpdateRequest {
     @Pattern(regexp = ValidacionPatrones.TEXTO_NO_VACIO, message = "El estado no puede contener solo espacios.")
     private String estado;
 
-    @Pattern(regexp = ValidacionPatrones.CODIGO_POSTAL, message = "El código postal debe contener exactamente 5 dígitos.")
+    @Pattern(regexp = ValidacionPatrones.CODIGO_POSTAL, message = "El código postal debe tener de 3 a 10 letras o números.")
     private String codigoPostal;
 
     @Size(max = 50, message = "El país no puede exceder 50 caracteres.")
-    @Pattern(regexp = ValidacionPatrones.SOLO_LETRAS, message = "El país solo puede contener letras y espacios.")
+    @Pattern(regexp = ValidacionPatrones.PAIS, message = "El país no es válido.")
     private String pais;
 
     // java:S2789: null = campo omitido y Optional.empty() = borrar el valor (actualizacion parcial)

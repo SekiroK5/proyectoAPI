@@ -20,4 +20,13 @@ public class CuentaResponse {
     private String nombreCliente;
     private String correoCliente;
     private Boolean clienteActivo;
+    /** Ingreso mensual declarado por el cliente: lo maximo que puede depositar en un mes. */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "#0.00")
+    private BigDecimal limiteDeposito;
+    /** Lo que ya deposito en el mes en curso. */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "#0.00")
+    private BigDecimal depositadoEnElMes;
+    /** Lo que todavia puede depositar este mes. */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "#0.00")
+    private BigDecimal disponibleParaDepositar;
 }

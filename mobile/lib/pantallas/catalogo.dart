@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api/modelos.dart';
 import '../ui/comunes.dart';
@@ -67,11 +68,11 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(
-                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar servicio, producto o categoría'),
-                    onChanged: (v) => setState(() => _busqueda = v.trim()),
+                  _Hero(
+                    usuario: Dependencias.of(context).sesion.nombreUsuario ?? '',
+                    onBuscar: (v) => setState(() => _busqueda = v.trim()),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: SegmentedButton<String>(
@@ -124,6 +125,49 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
   }
 
   Widget _centrado(Widget hijo) => Center(child: Padding(padding: const EdgeInsets.all(24), child: hijo));
+}
+
+/// Encabezado de bienvenida con el buscador (igual que en la web).
+class _Hero extends StatelessWidget {
+  const _Hero({required this.usuario, required this.onBuscar});
+
+  final String usuario;
+  final ValueChanged<String> onBuscar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(gradient: degradadoMarca, borderRadius: BorderRadius.circular(24)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Hola, $usuario', style: const TextStyle(color: colorAcento, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          const Text('¿Qué vas a pagar hoy?',
+              style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+          const SizedBox(height: 14),
+          TextField(
+            style: const TextStyle(color: colorTinta),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF56685F)),
+              hintText: 'Busca CFE, Telcel, Netflix, agua…',
+              hintStyle: const TextStyle(color: Color(0xFF7A8A84)),
+              fillColor: Colors.white,
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: colorAcento, width: 2)),
+            ),
+            maxLength: 60,
+            buildCounter: (_, {required currentLength, required isFocused, required maxLength}) => null,
+            // Solo caracteres seguros: letras, numeros, espacios y . , & - _ / # ( )
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,&\-_/#()]'))],
+            onChanged: onBuscar,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _TarjetaProducto extends StatelessWidget {

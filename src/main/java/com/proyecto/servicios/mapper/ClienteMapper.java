@@ -32,7 +32,7 @@ public final class ClienteMapper {
         c.setNombre(req.getNombre().trim());
         c.setSegundoNombre(req.getSegundoNombre());
         c.setApellidoPaterno(req.getApellidoPaterno().trim());
-        c.setApellidoMaterno(req.getApellidoMaterno().trim());
+        c.setApellidoMaterno(req.getApellidoMaterno() == null ? null : req.getApellidoMaterno().trim());
         c.setFechaNacimiento(req.getFechaNacimiento());
         c.setCurp(req.getCurp());
         c.setRfc(req.getRfc());
@@ -177,6 +177,7 @@ public final class ClienteMapper {
             res.setNombreCliente(nombreCompleto(cliente));
             res.setCorreoCliente(cliente.getCorreoElectronico());
             res.setClienteActivo(cliente.getActivo());
+            res.setLimiteDeposito(cliente.getIngresoMensual());
         }
         return res;
     }
@@ -186,8 +187,10 @@ public final class ClienteMapper {
         if (c.getSegundoNombre() != null) {
             sb.append(' ').append(c.getSegundoNombre());
         }
-        return sb.append(' ').append(c.getApellidoPaterno())
-                .append(' ').append(c.getApellidoMaterno())
-                .toString();
+        sb.append(' ').append(c.getApellidoPaterno());
+        if (c.getApellidoMaterno() != null) {
+            sb.append(' ').append(c.getApellidoMaterno());
+        }
+        return sb.toString();
     }
 }

@@ -56,8 +56,11 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
     final dependencias = Dependencias.of(context);
     setState(() => _depositando = true);
     try {
-      final mensaje = await dependencias.servicios
-          .depositar(dependencias.sesion.numeroCuenta!, double.parse(_monto.text.trim()), _codigo.text);
+      final mensaje = await dependencias.servicios.depositar(
+        dependencias.sesion.numeroCuenta!,
+        double.parse(_monto.text.trim()),
+        _codigo.text,
+      );
       _monto.clear();
       setState(() => _exito = mensaje);
       await _cargar();
@@ -68,7 +71,6 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
       if (mounted) setState(() => _depositando = false);
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -85,29 +87,35 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    decoration: BoxDecoration(gradient: degradadoMarca, borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(gradient: degradadoMarca, borderRadius: BorderRadius.circular(24)),
                     child: Padding(
                       padding: const EdgeInsets.all(22),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Hola, ${sesion.nombreUsuario ?? ''}', style: TextStyle(color: Colors.white)),
+                          Text(
+                            'Hola, ${sesion.nombreUsuario ?? ''}',
+                            style: const TextStyle(color: colorAcento, fontWeight: FontWeight.w700),
+                          ),
                           const SizedBox(height: 12),
-                          Text('Cuenta', style: TextStyle(color: Colors.white)),
-                          SelectableText(agruparCuenta(sesion.numeroCuenta),
-                              style: TextStyle(fontFamily: 'monospace', fontSize: 18, color: Colors.white)),
+                          const Text('Cuenta', style: TextStyle(color: colorTintaTenue)),
+                          SelectableText(
+                            agruparCuenta(sesion.numeroCuenta),
+                            style: TextStyle(fontFamily: 'monospace', fontSize: 18, color: Colors.white),
+                          ),
                           const SizedBox(height: 12),
-                          Text('Saldo disponible', style: TextStyle(color: Colors.white)),
+                          const Text('Saldo disponible', style: TextStyle(color: colorTintaTenue)),
                           if (_error != null)
                             Aviso(_error!, tipo: TipoAviso.error)
                           else if (_cuenta == null)
                             const LinearProgressIndicator()
                           else
-                            Text(dinero(_cuenta!.saldo), key: const Key('saldo'),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineMedium
-                                    ?.copyWith(fontWeight: FontWeight.bold, color: Colors.white)),
+                            Text(
+                              dinero(_cuenta!.saldo),
+                              key: const Key('saldo'),
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800, color: colorAcento),
+                            ),
                         ],
                       ),
                     ),
@@ -127,18 +135,36 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
                               controller: _monto,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                              decoration: const InputDecoration(labelText: 'Importe', prefixText: r'$ '),
+                              decoration: InputDecoration(
+                                labelText: 'Importe',
+                                prefixText: r'$ ',
+                                helperMaxLines: 2,
+                                helperText: _cuenta?.disponibleParaDepositar == null
+                                    ? null
+                                    : 'Este mes puede depositar hasta ${dinero(_cuenta!.disponibleParaDepositar)} '
+                                          '(gana ${dinero(_cuenta!.limiteDeposito)} al mes'
+                                          '${(_cuenta!.depositadoEnElMes ?? 0) > 0 ? ' y ya depositó ${dinero(_cuenta!.depositadoEnElMes)}' : ''}).',
+                              ),
+                              autovalidateMode: AutovalidateMode.onUserInteraction,
                               validator: (v) {
                                 final texto = (v ?? '').trim();
                                 if (!RegExp(r'^\d{1,10}(\.\d{1,2})?$').hasMatch(texto) || double.parse(texto) <= 0) {
                                   return 'Importe válido, máximo 2 decimales.';
                                 }
+                                final disponible = _cuenta?.disponibleParaDepositar;
+                                if (disponible != null && double.parse(texto) > disponible) {
+                                  return 'No puede depositar más de lo que gana. Este mes le quedan ${dinero(disponible)}.';
+                                }
                                 return null;
                               },
                             ),
                             const SizedBox(height: 8),
-                            CampoCodigo(controlador: _codigo, etiqueta: 'Código de autorización (app o correo)', habilitado: !_depositando),
-          CodigoPorCorreo(habilitado: !_depositando),
+                            CampoCodigo(
+                              controlador: _codigo,
+                              etiqueta: 'Código de autorización (app o correo)',
+                              habilitado: !_depositando,
+                            ),
+                            CodigoPorCorreo(habilitado: !_depositando),
                             const SizedBox(height: 12),
                             if (_errorDeposito != null) ...[
                               Aviso(_errorDeposito!, tipo: TipoAviso.error),

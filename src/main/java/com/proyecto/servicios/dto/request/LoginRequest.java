@@ -23,7 +23,7 @@ public class LoginRequest {
 
     @Schema(example = "Segura#2026")
     @NotEmpty(message = "La contraseña es obligatoria.")
-    @Size(max = 64, message = "La contraseña no puede exceder 64 caracteres.")
+    @Size(max = 100, message = "La contraseña no puede exceder 100 caracteres.")
     private String contrasena;
 
     public void setUsuario(String usuario) {

@@ -1,11 +1,11 @@
 {
-    "name": "GestoPago Pagos",
-    "short_name": "GestoPago",
+    "name": "Pagora",
+    "short_name": "Pagora",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "App de pagos de servicios y recargas GestoPago.",
+    "description": "Pagora: paga servicios y recargas al momento.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

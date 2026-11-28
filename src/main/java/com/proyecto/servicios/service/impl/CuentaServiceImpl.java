@@ -23,8 +23,23 @@ public class CuentaServiceImpl implements CuentaService {
 
     private final CuentaRepository cuentaRepository;
 
-    public CuentaServiceImpl(CuentaRepository cuentaRepository) {
+    private final RegistroDepositos registroDepositos;
+
+    public CuentaServiceImpl(CuentaRepository cuentaRepository, RegistroDepositos registroDepositos) {
         this.cuentaRepository = cuentaRepository;
+        this.registroDepositos = registroDepositos;
+    }
+
+    /** Agrega lo depositado este mes y lo que aun puede depositar (limite: ingreso mensual declarado). */
+    private CuentaResponse conLimiteDelMes(com.proyecto.servicios.entity.sf.Cuenta cuenta) {
+        CuentaResponse res = ClienteMapper.aResponse(cuenta);
+        if (res.getLimiteDeposito() != null) {
+            java.math.BigDecimal depositado = registroDepositos.depositadoEnElMes(cuenta.getId());
+            depositado = depositado == null ? java.math.BigDecimal.ZERO : depositado;
+            res.setDepositadoEnElMes(depositado);
+            res.setDisponibleParaDepositar(res.getLimiteDeposito().subtract(depositado).max(java.math.BigDecimal.ZERO));
+        }
+        return res;
     }
 
     @Override
@@ -33,7 +48,7 @@ public class CuentaServiceImpl implements CuentaService {
         // Solo la cuenta propia: una ajena se responde igual que una inexistente para no revelar cuales existen
         return cuentaRepository.findByNumeroCuenta(request.getNumeroCuenta())
                 .filter(c -> c.getCliente() != null && c.getCliente().getId().equals(clienteId))
-                .map(c -> ApiResponse.exito(HttpStatus.OK, "Cuenta encontrada.", ClienteMapper.aResponse(c)))
+                .map(c -> ApiResponse.exito(HttpStatus.OK, "Cuenta encontrada.", conLimiteDelMes(c)))
                 .orElseGet(() -> ApiResponse.error(HttpStatus.NOT_FOUND,
                         "No existe una cuenta con el número " + request.getNumeroCuenta() + "."));
     }

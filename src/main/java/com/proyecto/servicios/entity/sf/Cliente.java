@@ -28,13 +28,13 @@ public class Cliente {
     @Column(name = "nombre", nullable = false, length = 50)
     private String nombre;
 
-    @Column(name = "segundo_nombre", length = 50)
+    @Column(name = "segundo_nombre", length = 200)
     private String segundoNombre;
 
-    @Column(name = "apellido_paterno", nullable = false, length = 50)
+    @Column(name = "apellido_paterno", nullable = false, length = 62)
     private String apellidoPaterno;
 
-    @Column(name = "apellido_materno", nullable = false, length = 50)
+    @Column(name = "apellido_materno", length = 62)
     private String apellidoMaterno;
 
     @Column(name = "fecha_nacimiento", nullable = false)

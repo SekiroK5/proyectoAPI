@@ -69,9 +69,9 @@ class ClienteControllerTest {
               "nombre": "Juan", "apellidoPaterno": "Pérez", "apellidoMaterno": "López",
               "fechaNacimiento": "1995-05-20", "curp": "PELJ950520HDFRRN01", "rfc": "PELJ950520AB1",
               "sexo": "M", "nacionalidad": "Mexicana", "estadoCivil": "SOLTERO",
-              "correoElectronico": "juan.perez@correo.com", "nombreUsuario": "juanperez95", "contrasena": "Segura#2026",
+              "correoElectronico": "juan.perez@correo.com", "nombreUsuario": "juanperez95", "contrasena": "Segura#20261",
               "telefonoMovil": "4771234567", "ocupacion": "Desarrollador", "empresa": "Tech Corp",
-              "ingresoMensual": 25000.00,
+              "ingresoMensual": 25000.00, "rangoIngreso": 30000.00,
               "domicilio": { "calle": "Reforma", "numeroExterior": "123", "colonia": "Centro",
                              "municipio": "Cuauhtémoc", "estado": "CDMX", "codigoPostal": "06000", "pais": "México" }
             }
@@ -141,8 +141,8 @@ class ClienteControllerTest {
                 .andExpect(jsonPath("$.mensaje").value(allOf(
                         containsString("Datos no validos"),
                         containsString("nombre="),
-                        containsString("telefonoMovil=El teléfono debe contener exactamente 10 dígitos."),
-                        containsString("domicilio.codigoPostal="),
+                        containsString("telefonoMovil=El teléfono debe contener exactamente 10 dígitos y no puede ser solo ceros."),
+                        containsString("En México el código postal debe contener exactamente 5 dígitos."),
                         containsString("ingresoMensual=El ingreso mensual debe ser mayor a cero."),
                         containsString("curp="),
                         containsString("mayor de edad"))));

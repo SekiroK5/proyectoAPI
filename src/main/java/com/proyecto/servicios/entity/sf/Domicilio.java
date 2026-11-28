@@ -37,7 +37,7 @@ public class Domicilio {
     @Column(name = "estado", nullable = false, length = 100)
     private String estado;
 
-    @Column(name = "codigo_postal", nullable = false, length = 5)
+    @Column(name = "codigo_postal", nullable = false, length = 10)
     private String codigoPostal;
 
     @Column(name = "pais", nullable = false, length = 50)

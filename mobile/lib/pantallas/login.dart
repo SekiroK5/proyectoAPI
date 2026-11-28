@@ -37,8 +37,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
   int _espera = 0;
   Timer? _temporizador;
 
-  /// Segundo factor elegido: app autenticadora o codigo por correo.
-  bool _porCorreo = false;
+  /// Segundo factor elegido por el usuario: null = aun no elige, false = app autenticadora, true = correo.
+  bool? _porCorreo;
   bool _codigoEnviado = false;
 
   @override
@@ -65,15 +65,10 @@ class _PantallaLoginState extends State<PantallaLogin> {
 
   /// Aplica el siguiente paso que devolvio la API.
   Future<void> _avanzar(LoginRespuesta datos) async {
-    final servicios = Dependencias.of(context).servicios;
-    ConfiguracionA2F? configuracion;
-    if (datos.siguientePaso == 'CONFIGURAR_A2F') {
-      configuracion = (await servicios.configurarA2F(datos.tokenTemporal)).datos;
-    }
     if (datos.siguientePaso == 'VERIFICAR_CORREO') _iniciarEspera();
     setState(() {
       _tokenTemporal = datos.tokenTemporal;
-      _configuracion = configuracion;
+      _porCorreo = null;
       _paso = datos.siguientePaso;
       _codigo.clear();
     });
@@ -114,7 +109,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
     final servicios = Dependencias.of(context).servicios;
     await _ejecutar(() async {
       final r = await servicios.verificarCorreo(_tokenTemporal!, _codigo.text);
-      setState(() => _info = '¡Correo confirmado! Ahora configure su segundo factor.');
+      setState(() => _info = '¡Correo confirmado! Ahora elija su segundo factor.');
       await _avanzar(r.datos);
     });
   }
@@ -154,13 +149,21 @@ class _PantallaLoginState extends State<PantallaLogin> {
     });
   }
 
-  void _elegirMetodo(bool porCorreo) {
+  void _elegirMetodo(bool? porCorreo) {
     setState(() {
       _porCorreo = porCorreo;
       _codigo.clear();
       _error = null;
     });
-    if (porCorreo && !_codigoEnviado) _pedirCodigoInicioSesion();
+    if (porCorreo == true && !_codigoEnviado) _pedirCodigoInicioSesion();
+    // La primera vez, el QR de la app se genera solo si el usuario elige la app
+    if (porCorreo == false && _paso == 'CONFIGURAR_A2F' && _configuracion == null) {
+      final servicios = Dependencias.of(context).servicios;
+      _ejecutar(() async {
+        final c = (await servicios.configurarA2F(_tokenTemporal!)).datos;
+        setState(() => _configuracion = c);
+      });
+    }
   }
 
   Future<void> _enviarCodigoCorreoLogin() async {
@@ -175,7 +178,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
   void _volver() {
     _temporizador?.cancel();
     setState(() {
-      _porCorreo = false;
+      _porCorreo = null;
       _codigoEnviado = false;
       _paso = null;
       _tokenTemporal = null;
@@ -195,11 +198,17 @@ class _PantallaLoginState extends State<PantallaLogin> {
       setState(() {
         _usuario.text = resultado.usuario;
         _info = resultado.mensaje;
+        // Recien registrado: se pide el codigo del correo de inmediato, sin escribir la contrasena
+        if (resultado.tokenVerificacion != null) {
+          _tokenTemporal = resultado.tokenVerificacion;
+          _paso = 'VERIFICAR_CORREO';
+          _porCorreo = null;
+          _codigo.clear();
+        }
       });
+      if (resultado.tokenVerificacion != null) _iniciarEspera();
     }
   }
-
-  int get _indicePaso => _paso == null ? 0 : (_paso == 'VERIFICAR_CORREO' ? 1 : 2);
 
   @override
   Widget build(BuildContext context) {
@@ -225,8 +234,6 @@ class _PantallaLoginState extends State<PantallaLogin> {
                           Text(_titulo, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
                           const SizedBox(height: 4),
                           Text(_subtitulo, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                          const SizedBox(height: 16),
-                          IndicadorPasos(pasos: const ['Contraseña', 'Correo', 'Código'], actual: _indicePaso),
                           const SizedBox(height: 16),
                           if (aviso != null && _paso == null) ...[Aviso(aviso), const SizedBox(height: 12)],
                           if (_info != null) ...[Aviso(_info!, tipo: TipoAviso.exito), const SizedBox(height: 12)],
@@ -257,8 +264,9 @@ class _PantallaLoginState extends State<PantallaLogin> {
   String get _subtitulo => switch (_paso) {
         null => 'Ingrese con su usuario o correo electrónico.',
         'VERIFICAR_CORREO' => 'Le enviamos un código de 6 dígitos a su correo. Vence en 15 minutos.',
-        _ when _porCorreo => 'Escriba el código que le enviamos a su correo.',
-        _ => 'Use su app autenticadora o pida un código por correo.',
+        _ when _porCorreo == true => 'Escriba el código que le enviamos a su correo.',
+        _ when _porCorreo == false => 'Escriba el código de 6 dígitos que muestra su app autenticadora.',
+        _ => '¿Cómo quiere confirmar que es usted? Elija una opción.',
       };
 
   Widget _credenciales() {
@@ -290,7 +298,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
               ),
             ),
             autofillHints: const [AutofillHints.password],
-            maxLength: 64,
+            maxLength: 100,
             buildCounter: _sinContador,
             onFieldSubmitted: (_) => _enviarCredenciales(),
             validator: (v) => v == null || v.isEmpty ? 'Escriba su contraseña.' : null,
@@ -330,26 +338,50 @@ class _PantallaLoginState extends State<PantallaLogin> {
     );
   }
 
-  Widget _selectorMetodo() => SegmentedButton<bool>(
-        segments: const [
-          ButtonSegment(value: false, label: Text('App'), icon: Icon(Icons.phone_iphone)),
-          ButtonSegment(value: true, label: Text('Correo'), icon: Icon(Icons.mail_outline)),
-        ],
-        selected: {_porCorreo},
-        showSelectedIcon: false,
-        onSelectionChanged: _enviando ? null : (s) => _elegirMetodo(s.first),
+  /// Primera pantalla del segundo factor: el usuario elige app autenticadora o codigo por correo.
+  Widget _elegirMetodoVista() {
+    final primeraVez = _paso == 'CONFIGURAR_A2F';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _OpcionMetodo(
+          key: const Key('metodo-app'),
+          icono: Icons.phone_iphone,
+          titulo: 'App autenticadora',
+          detalle: primeraVez
+              ? 'La configuramos en un minuto con un código QR.'
+              : 'Google Authenticator, Microsoft Authenticator u otra.',
+          alPulsar: _enviando ? null : () => _elegirMetodo(false),
+        ),
+        const SizedBox(height: 10),
+        _OpcionMetodo(
+          key: const Key('metodo-correo'),
+          icono: Icons.mail_outline,
+          titulo: 'Código por correo',
+          detalle: 'Le enviamos un código de 6 dígitos a su correo.',
+          alPulsar: _enviando ? null : () => _elegirMetodo(true),
+        ),
+        const SizedBox(height: 12),
+        if (_error != null) ...[Aviso(_error!, tipo: TipoAviso.error), const SizedBox(height: 12)],
+        OutlinedButton(onPressed: _enviando ? null : _volver, child: const Text('Volver')),
+      ],
+    );
+  }
+
+  Widget _otroMetodo() => TextButton(
+        onPressed: _enviando ? null : () => _elegirMetodo(null),
+        child: const Text('Usar otro método'),
       );
 
   Widget _segundoFactor() {
-    if (_porCorreo) return _segundoFactorCorreo();
+    if (_porCorreo == null) return _elegirMetodoVista();
+    if (_porCorreo == true) return _segundoFactorCorreo();
     final configuracion = _configuracion;
     return Form(
       key: _formCodigo,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _selectorMetodo(),
-          const SizedBox(height: 16),
           if (_paso == 'CONFIGURAR_A2F' && configuracion != null) ...[
             const Text(
               'Escanee el código con Google Authenticator, Microsoft Authenticator u otra app TOTP y escriba el código que aparece.',
@@ -384,6 +416,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
           if (_error != null) ...[Aviso(_error!, tipo: TipoAviso.error), const SizedBox(height: 12)],
           FilledButton(onPressed: _enviando ? null : _enviarCodigoA2F, child: Text(_enviando ? 'Verificando…' : 'Entrar')),
           const SizedBox(height: 8),
+          _otroMetodo(),
           OutlinedButton(onPressed: _enviando ? null : _volver, child: const Text('Volver')),
         ],
       ),
@@ -396,8 +429,6 @@ class _PantallaLoginState extends State<PantallaLogin> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _selectorMetodo(),
-          const SizedBox(height: 16),
           CampoCodigo(controlador: _codigo, habilitado: !_enviando && _codigoEnviado, etiqueta: 'Código del correo'),
           const SizedBox(height: 12),
           if (_error != null) ...[Aviso(_error!, tipo: TipoAviso.error), const SizedBox(height: 12)],
@@ -411,6 +442,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
             icon: const Icon(Icons.mail_outline),
             label: Text(_espera > 0 ? 'Reenviar código en $_espera s' : (_codigoEnviado ? 'Reenviar código' : 'Enviarme el código')),
           ),
+          _otroMetodo(),
           OutlinedButton(onPressed: _enviando ? null : _volver, child: const Text('Volver')),
         ],
       ),
@@ -419,4 +451,55 @@ class _PantallaLoginState extends State<PantallaLogin> {
 
   static Widget? _sinContador(BuildContext context, {required int currentLength, required bool isFocused, required int? maxLength}) =>
       null;
+}
+
+/// Tarjeta grande para elegir el metodo del segundo factor.
+class _OpcionMetodo extends StatelessWidget {
+  const _OpcionMetodo({super.key, required this.icono, required this.titulo, required this.detalle, required this.alPulsar});
+
+  final IconData icono;
+  final String titulo;
+  final String detalle;
+  final VoidCallback? alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final colores = Theme.of(context).colorScheme;
+    return Material(
+      color: colores.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: colores.outlineVariant, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: alPulsar,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: colores.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                child: Icon(icono, color: colores.primary),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    const SizedBox(height: 2),
+                    Text(detalle, style: TextStyle(color: colores.onSurfaceVariant, fontSize: 13)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: colores.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

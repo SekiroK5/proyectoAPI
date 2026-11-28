@@ -25,6 +25,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -77,7 +78,8 @@ class TransaccionServiceImplTest {
     @Test
     @DisplayName("Historial: solo del cliente, del más reciente al más antiguo, con servicio, categoría y logotipo")
     void historial() {
-        when(transaccionRepository.findByCuenta_Cliente_Id(eq(7), any(Pageable.class)))
+        when(transaccionRepository.findByCuenta_Cliente_IdAndFechaCreacionGreaterThanEqualAndFechaCreacionLessThan(
+                eq(7), any(LocalDateTime.class), any(LocalDateTime.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(transaccion(2), transaccion(1))));
 
         ApiResponse<PaginaResponse<TransaccionResponse>> res = servicio.historial(7, new HistorialTransaccionesRequest());
@@ -90,7 +92,8 @@ class TransaccionServiceImplTest {
         assertThat(primero.getNumAutorizacion()).isEqualTo("100046644");
 
         ArgumentCaptor<Pageable> pagina = ArgumentCaptor.forClass(Pageable.class);
-        verify(transaccionRepository).findByCuenta_Cliente_Id(eq(7), pagina.capture());
+        verify(transaccionRepository).findByCuenta_Cliente_IdAndFechaCreacionGreaterThanEqualAndFechaCreacionLessThan(
+                eq(7), any(LocalDateTime.class), any(LocalDateTime.class), pagina.capture());
         assertThat(pagina.getValue().getSort().getOrderFor("fechaCreacion").getDirection()).isEqualTo(Sort.Direction.DESC);
     }
 
@@ -99,12 +102,29 @@ class TransaccionServiceImplTest {
     void historialPorEstatus() {
         HistorialTransaccionesRequest req = new HistorialTransaccionesRequest();
         req.setEstatus(EstatusTransaccion.RECHAZADA);
-        when(transaccionRepository.findByCuenta_Cliente_IdAndEstatus(eq(7), eq(EstatusTransaccion.RECHAZADA), any(Pageable.class)))
+        when(transaccionRepository.findByCuenta_Cliente_IdAndEstatusAndFechaCreacionGreaterThanEqualAndFechaCreacionLessThan(
+                eq(7), eq(EstatusTransaccion.RECHAZADA), any(LocalDateTime.class), any(LocalDateTime.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         ApiResponse<PaginaResponse<TransaccionResponse>> res = servicio.historial(7, req);
 
         assertThat(res.getMensaje()).isEqualTo("Aún no tiene pagos registrados.");
+    }
+
+    @Test
+    @DisplayName("Historial por fechas: 'hasta' incluye todo el día y el rango 'hasta' < 'desde' es inválido")
+    void historialPorFechas() {
+        HistorialTransaccionesRequest req = new HistorialTransaccionesRequest();
+        req.setDesde(java.time.LocalDate.of(2026, 11, 1));
+        req.setHasta(java.time.LocalDate.of(2026, 11, 30));
+        when(transaccionRepository.findByCuenta_Cliente_IdAndFechaCreacionGreaterThanEqualAndFechaCreacionLessThan(
+                eq(7), eq(LocalDateTime.of(2026, 11, 1, 0, 0)), eq(LocalDateTime.of(2026, 12, 1, 0, 0)), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(transaccion(3))));
+
+        assertThat(servicio.historial(7, req).getDatos().getTotalElementos()).isEqualTo(1);
+        assertThat(req.isRangoValido()).isTrue();
+        req.setHasta(java.time.LocalDate.of(2026, 10, 31));
+        assertThat(req.isRangoValido()).isFalse();
     }
 
     @Test

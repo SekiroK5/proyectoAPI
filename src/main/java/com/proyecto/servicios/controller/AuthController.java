@@ -1,5 +1,8 @@
 package com.proyecto.servicios.controller;
 
+import com.proyecto.servicios.seguridad.TokenJwt;
+import com.proyecto.servicios.seguridad.TokensRenovacion;
+import com.proyecto.servicios.dto.request.RenovacionRequest;
 import com.proyecto.servicios.dto.request.A2fConfiguracionRequest;
 import com.proyecto.servicios.dto.request.A2fVerificacionRequest;
 import com.proyecto.servicios.dto.request.CorreoReenvioRequest;
@@ -46,10 +49,21 @@ public class AuthController {
 
     private final AuthService authService;
     private final SesionesRevocadas sesionesRevocadas;
+    private final TokensRenovacion tokensRenovacion;
 
-    public AuthController(AuthService authService, SesionesRevocadas sesionesRevocadas) {
+    public AuthController(AuthService authService, SesionesRevocadas sesionesRevocadas, TokensRenovacion tokensRenovacion) {
         this.authService = authService;
         this.sesionesRevocadas = sesionesRevocadas;
+        this.tokensRenovacion = tokensRenovacion;
+    }
+
+    @Operation(summary = "Renovar la sesión",
+            description = "Entrega un token de acceso nuevo (5 min) y un token de renovación nuevo; el usado deja de servir. "
+                    + "Si se reutiliza un token ya usado se cierra la sesión. Respuestas: 200, 400, 401.")
+    @PostMapping(value = "/refresh", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<TokenResponse>> renovar(@Valid @RequestBody RenovacionRequest request) {
+        log.info("POST /api/v1/auth/refresh");
+        return responder(authService.renovarSesion(request));
     }
 
     @Operation(summary = "Cerrar sesión",
@@ -58,6 +72,7 @@ public class AuthController {
     public ResponseEntity<GenericResponse> cerrarSesion(@AuthenticationPrincipal Jwt sesion) {
         log.info("POST /api/v1/auth/logout");
         sesionesRevocadas.revocar(sesion.getId(), sesion.getExpiresAt());
+        tokensRenovacion.revocarFamilia(sesion.getClaimAsString(TokenJwt.CLAIM_SESION));
         GenericResponse respuesta = new GenericResponse();
         respuesta.setCodigo(ApiResponse.CODIGO_EXITO);
         respuesta.setMensaje("Sesión cerrada correctamente.");

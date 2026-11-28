@@ -19,6 +19,7 @@ import com.proyecto.servicios.seguridad.EnvioCorreo;
 import com.proyecto.servicios.seguridad.IntentosFallidos;
 import com.proyecto.servicios.seguridad.TokenJwt;
 import com.proyecto.servicios.seguridad.Totp;
+import com.proyecto.servicios.seguridad.TokensRenovacion;
 import com.proyecto.servicios.seguridad.VerificacionCorreo;
 import org.apache.commons.codec.binary.Base32;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,6 +69,9 @@ class AuthServiceImplTest {
     private final TokenJwt tokenJwt = new TokenJwt("secreto-de-pruebas-de-al-menos-32-bytes!", "productosList", 30, 5, Clock.systemUTC());
     private final Totp totp = new Totp(RELOJ);
 
+    @Mock
+    private TokensRenovacion tokensRenovacion;
+
     private AuthServiceImpl authService;
     private Cliente cliente;
 
@@ -75,7 +79,7 @@ class AuthServiceImplTest {
     void setUp() {
         authService = new AuthServiceImpl(clienteRepository, passwordEncoder, tokenJwt, totp,
                 new IntentosFallidos(clienteRepository, RELOJ, MAX_INTENTOS, 15),
-                new VerificacionCorreo(envioCorreo, RELOJ), "productosList");
+                new VerificacionCorreo(envioCorreo, RELOJ), tokensRenovacion, "productosList");
 
         cliente = new Cliente();
         cliente.setId(1);
@@ -347,6 +351,30 @@ class AuthServiceImplTest {
     }
 
     @Test
+    @DisplayName("Login con correo sin confirmar: envía un código nuevo si ya pasó la espera entre envíos")
+    void login_correoSinConfirmar_reenviaCodigo() {
+        conCorreoPendiente();
+        cliente.setCorreoUltimoEnvio(cliente.getCorreoUltimoEnvio().minusMinutes(20));
+
+        ApiResponse<LoginResponse> r = authService.iniciarSesion(login(USUARIO, CONTRASENA));
+
+        assertThat(r.getDatos().getSiguientePaso()).isEqualTo(PasoLogin.VERIFICAR_CORREO);
+        verify(envioCorreo, org.mockito.Mockito.times(2))
+                .enviarCodigo(eq("juan.perez@correo.com"), any(), anyString(), eq(15L), eq(PropositoCodigo.CONFIRMAR_CORREO));
+        verify(clienteRepository, org.mockito.Mockito.atLeastOnce()).save(cliente);
+    }
+
+    @Test
+    @DisplayName("Login con correo sin confirmar: no reenvía dentro de la espera entre envíos")
+    void login_correoSinConfirmar_respetaEspera() {
+        conCorreoPendiente();
+
+        authService.iniciarSesion(login(USUARIO, CONTRASENA));
+
+        verify(envioCorreo, org.mockito.Mockito.times(1)).enviarCodigo(anyString(), any(), anyString(), anyLong(), any());
+    }
+
+    @Test
     @DisplayName("Con el correo sin confirmar no se puede saltar al segundo factor")
     void a2f_bloqueadoSinCorreo() {
         conCorreoPendiente();
@@ -429,9 +457,10 @@ class AuthServiceImplTest {
     @DisplayName("Reenvío después de un minuto: genera un código nuevo")
     void reenviar_correcto() {
         conCorreoPendiente();
+        String token = tokenTemporal();
         cliente.setCorreoUltimoEnvio(LocalDateTime.now(RELOJ).minusMinutes(2));
 
-        ApiResponse<LoginResponse> r = authService.reenviarCodigoCorreo(reenvio(tokenTemporal()));
+        ApiResponse<LoginResponse> r = authService.reenviarCodigoCorreo(reenvio(token));
 
         assertThat(r.getStatus()).isEqualTo(HttpStatus.OK);
         assertThat(r.getDatos().getSiguientePaso()).isEqualTo(PasoLogin.VERIFICAR_CORREO);
@@ -441,10 +470,11 @@ class AuthServiceImplTest {
     @DisplayName("Reenvío con fallo del SMTP: 503")
     void reenviar_smtpFalla() {
         conCorreoPendiente();
+        String token = tokenTemporal();
         cliente.setCorreoUltimoEnvio(LocalDateTime.now(RELOJ).minusMinutes(2));
         when(envioCorreo.enviarCodigo(anyString(), any(), anyString(), anyLong(), any())).thenReturn(false);
 
-        assertThat(authService.reenviarCodigoCorreo(reenvio(tokenTemporal())).getStatus())
+        assertThat(authService.reenviarCodigoCorreo(reenvio(token)).getStatus())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }
 

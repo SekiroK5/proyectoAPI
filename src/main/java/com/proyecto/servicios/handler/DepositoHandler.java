@@ -36,6 +36,14 @@ public class DepositoHandler implements Handler<DepositoComando, DepositoRespons
     static final String MSG_CUENTA_AJENA = "Solo puede depositar a una cuenta propia.";
     static final String MSG_INACTIVO = "El cliente o la cuenta no están activos.";
     static final String MSG_EXITO = "Depósito realizado correctamente.";
+    static String mensajeLimite(BigDecimal ingreso, BigDecimal depositado, BigDecimal disponible) {
+        java.text.NumberFormat pesos = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("es-MX"));
+        if (depositado.signum() == 0) {
+            return "El depósito supera su ingreso mensual declarado (" + pesos.format(ingreso) + ").";
+        }
+        return "Este mes ya depositó " + pesos.format(depositado) + ". Por su ingreso mensual de " + pesos.format(ingreso)
+                + " solo puede depositar " + pesos.format(disponible) + " más.";
+    }
 
     private final CuentaRepository cuentaRepository;
     private final ValidadorA2F validadorA2F;
@@ -75,6 +83,15 @@ public class DepositoHandler implements Handler<DepositoComando, DepositoRespons
         if (request.getMonto().compareTo(montoMaximo) > 0) {
             return ApiResponse.error(HttpStatus.BAD_REQUEST, "El monto máximo por depósito es "
                     + montoMaximo.setScale(2, RoundingMode.HALF_UP) + ".");
+        }
+        // En el mes no se puede depositar mas de lo que el cliente declaro que gana (y que cae en su rango)
+        if (cliente.getIngresoMensual() != null) {
+            BigDecimal depositado = registro.depositadoEnElMes(cuenta.getId());
+            depositado = depositado == null ? BigDecimal.ZERO : depositado;
+            BigDecimal disponible = cliente.getIngresoMensual().subtract(depositado).max(BigDecimal.ZERO);
+            if (request.getMonto().compareTo(disponible) > 0) {
+                return ApiResponse.error(HttpStatus.UNPROCESSABLE_ENTITY, mensajeLimite(cliente.getIngresoMensual(), depositado, disponible));
+            }
         }
 
         ApiResponse<DepositoResponse> rechazoA2F = validadorA2F.validar(cliente, request.getCodigoA2F());

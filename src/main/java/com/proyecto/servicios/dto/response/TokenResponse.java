@@ -17,4 +17,7 @@ public class TokenResponse {
     private Long expiraEnSegundos;
     private String nombreUsuario;
     private String numeroCuenta;
+    /** Token de un solo uso para renovar la sesion en POST /api/v1/auth/refresh (rota en cada uso). */
+    private String tokenRenovacion;
+    private Long renovacionExpiraEnSegundos;
 }

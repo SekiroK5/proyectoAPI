@@ -24,10 +24,12 @@ public interface TransaccionRepository extends JpaRepository<Transaccion, Intege
 
     /** Historial del cliente: solo sus transacciones (a traves de su cuenta). */
     @EntityGraph(attributePaths = "cuenta")
-    Page<Transaccion> findByCuenta_Cliente_Id(Integer clienteId, Pageable pageable);
+    Page<Transaccion> findByCuenta_Cliente_IdAndFechaCreacionGreaterThanEqualAndFechaCreacionLessThan(
+            Integer clienteId, LocalDateTime desde, LocalDateTime hastaExclusivo, Pageable pageable);
 
     @EntityGraph(attributePaths = "cuenta")
-    Page<Transaccion> findByCuenta_Cliente_IdAndEstatus(Integer clienteId, EstatusTransaccion estatus, Pageable pageable);
+    Page<Transaccion> findByCuenta_Cliente_IdAndEstatusAndFechaCreacionGreaterThanEqualAndFechaCreacionLessThan(
+            Integer clienteId, EstatusTransaccion estatus, LocalDateTime desde, LocalDateTime hastaExclusivo, Pageable pageable);
 
     /** Detalle: la transaccion solo se encuentra si es del cliente. */
     @EntityGraph(attributePaths = "cuenta")

@@ -81,6 +81,9 @@ class SeguridadConfigTest {
     @MockBean
     private SesionesRevocadas sesionesRevocadas;
 
+    @MockBean
+    private com.proyecto.servicios.seguridad.TokensRenovacion tokensRenovacion;
+
     private void listarDevuelvePaginaVacia() {
         when(clienteService.listar()).thenReturn(ApiResponse.exito(HttpStatus.OK, "ok",
                 PaginaResponse.of(new PageImpl<ClienteResponse>(List.of()), r -> r)));

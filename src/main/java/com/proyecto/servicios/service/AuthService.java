@@ -24,6 +24,9 @@ public interface AuthService {
     /** Valida el codigo A2F (y lo activa la primera vez) y entrega el token de acceso. */
     ApiResponse<TokenResponse> verificarA2F(A2fVerificacionRequest request);
 
+    /** Renueva la sesion con un token de renovacion de un solo uso; entrega acceso y renovacion nuevos. */
+    ApiResponse<TokenResponse> renovarSesion(com.proyecto.servicios.dto.request.RenovacionRequest request);
+
     /** Confirma el correo con el codigo enviado y devuelve el siguiente paso (segundo factor). */
     ApiResponse<LoginResponse> verificarCorreo(CorreoVerificacionRequest request);
 

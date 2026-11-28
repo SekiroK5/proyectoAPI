@@ -38,6 +38,8 @@ public class TokenJwt {
 
     public static final String CLAIM_TIPO = "tipo";
     public static final String CLAIM_USUARIO = "usuario";
+    /** Familia (sesion) del token de renovacion: al cerrar sesion se revoca. */
+    public static final String CLAIM_SESION = "sid";
     public static final String TIPO_A2F = "A2F";
     public static final String TIPO_ACCESO = "ACCESO";
 
@@ -70,11 +72,21 @@ public class TokenJwt {
     }
 
     public String emitirAcceso(Integer clienteId, String nombreUsuario) {
-        return emitir(clienteId, nombreUsuario, TIPO_ACCESO, vigenciaAcceso);
+        return emitir(clienteId, nombreUsuario, TIPO_ACCESO, vigenciaAcceso, null);
+    }
+
+    /** Token de acceso ligado a una sesion (familia de tokens de renovacion). */
+    public String emitirAcceso(Integer clienteId, String nombreUsuario, String sesion) {
+        return emitir(clienteId, nombreUsuario, TIPO_ACCESO, vigenciaAcceso, sesion);
     }
 
     public String emitirA2F(Integer clienteId, String nombreUsuario) {
-        return emitir(clienteId, nombreUsuario, TIPO_A2F, vigenciaA2F);
+        return emitir(clienteId, nombreUsuario, TIPO_A2F, vigenciaA2F, null);
+    }
+
+    /** Token temporal para confirmar el correo justo despues del registro: dura lo mismo que el codigo (15 min). */
+    public String emitirVerificacionCorreo(Integer clienteId, String nombreUsuario) {
+        return emitir(clienteId, nombreUsuario, TIPO_A2F, Duration.ofMinutes(15), null);
     }
 
     /** Devuelve el id del cliente si el token temporal es valido, vigente y de tipo A2F. */
@@ -99,9 +111,9 @@ public class TokenJwt {
         return vigenciaA2F.toSeconds();
     }
 
-    private String emitir(Integer clienteId, String nombreUsuario, String tipo, Duration vigencia) {
+    private String emitir(Integer clienteId, String nombreUsuario, String tipo, Duration vigencia, String sesion) {
         Instant ahora = clock.instant();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(emisor)
                 .subject(String.valueOf(clienteId))
                 // jti: identificador unico, permite revocar el token al cerrar sesion
@@ -109,10 +121,12 @@ public class TokenJwt {
                 .issuedAt(ahora)
                 .expiresAt(ahora.plus(vigencia))
                 .claim(CLAIM_TIPO, tipo)
-                .claim(CLAIM_USUARIO, nombreUsuario)
-                .build();
+                .claim(CLAIM_USUARIO, nombreUsuario);
+        if (sesion != null) {
+            claims.claim(CLAIM_SESION, sesion);
+        }
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
-        return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
     }
 
     private static JwtDecoder decoder(SecretKey clave, String emisor, String tipoEsperado) {

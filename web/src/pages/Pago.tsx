@@ -48,9 +48,17 @@ function tipoDe(p: Producto): Tipo {
 /** Valida los datos antes del resumen. Devuelve el mensaje de error o null si todo está bien. */
 function errorDeDatos(tipo: Tipo, telefono: string, verificacion: Verificacion | null, monto: string): string | null {
   if (!tipo.esServicio && !tipo.sinTelefono && !/^\d{10}$/.test(telefono)) return 'Escriba un número de teléfono de 10 dígitos.'
+  if (!tipo.esServicio && !tipo.sinTelefono && /^0+$/.test(telefono)) return 'El teléfono no puede ser solo ceros.'
   if (tipo.esServicio && !verificacion) return 'Primero verifique la referencia.'
   if (!IMPORTE.test(monto) || Number(monto) <= 0) return 'Escriba un importe válido (máximo 2 decimales).'
   return null
+}
+
+/** Referencia de pago: 4 a 60 letras, números, "-" o "_", sin ser solo ceros (igual que la API). */
+function reglaReferencia(referencia: string): string | null {
+  if (referencia.length < 4) return 'La referencia debe tener al menos 4 caracteres.'
+  if (/^0+$/.test(referencia)) return 'La referencia no puede ser solo ceros.'
+  return /^[A-Za-z0-9_-]{4,60}$/.test(referencia) ? null : 'Solo letras, números, "-" o "_" (máximo 60).'
 }
 
 /** Errores del 2FA (401/409/423): el usuario se queda en la confirmación para corregir el código. */
@@ -215,7 +223,7 @@ function FormReferencia({ producto, telefonoReferencia, verificacion, referencia
 }>) {
   const [error, setError] = useState<string | null>(null)
   const [trabajando, setTrabajando] = useState(false)
-  const maximo = telefonoReferencia ? 10 : 100
+  const maximo = telefonoReferencia ? 10 : 60
 
   async function verificar(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -223,6 +231,11 @@ function FormReferencia({ producto, telefonoReferencia, verificacion, referencia
     alVerificar(null)
     if (telefonoReferencia && !/^\d{10}$/.test(referencia)) {
       setError('La referencia de este servicio es un número de teléfono de 10 dígitos.')
+      return
+    }
+    const errorReferencia = reglaReferencia(referencia.trim())
+    if (errorReferencia) {
+      setError(errorReferencia)
       return
     }
     setTrabajando(true)
@@ -252,7 +265,7 @@ function FormReferencia({ producto, telefonoReferencia, verificacion, referencia
         <input
           value={referencia}
           onChange={(e) => {
-            const permitidos = telefonoReferencia ? /\D/g : /[^A-Za-z0-9-]/g
+            const permitidos = telefonoReferencia ? /\D/g : /[^A-Za-z0-9_-]/g
             setReferencia(e.target.value.replace(permitidos, '').slice(0, maximo))
             alVerificar(null)
             setError(null)

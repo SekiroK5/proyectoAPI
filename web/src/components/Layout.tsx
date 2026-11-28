@@ -2,6 +2,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useSesion } from '../sesion/Sesion'
 import { Icono } from './Iconos'
 import type { NombreIcono } from './Iconos'
+import { Logotipo, NOMBRE_APP } from './Marca'
 
 const SECCIONES: { ruta: string; texto: string; icono: NombreIcono }[] = [
   { ruta: '/catalogo', texto: 'Catálogo', icono: 'tienda' },
@@ -23,11 +24,11 @@ export function Layout() {
   return (
     <div className="app">
       <header className="encabezado">
-        <Link to="/catalogo" className="marca" aria-label="GestoPago, ir al catálogo">
-          <span className="marca-icono" aria-hidden="true">G</span>
-          <span>GestoPago</span>
+        <Link to="/catalogo" className="enlace-marca" aria-label={`${NOMBRE_APP}, ir al catálogo`} style={{ textDecoration: 'none' }}>
+          <Logotipo />
         </Link>
         <nav className="navegacion" aria-label="Principal">
+          <span className="navegacion-titulo">Menú</span>
           {SECCIONES.map((s) => (
             <NavLink key={s.ruta} to={s.ruta}>
               <Icono nombre={s.icono} tamanio={18} />
@@ -37,7 +38,10 @@ export function Layout() {
         </nav>
         <div className="usuario">
           <span className="avatar" aria-hidden="true">{inicial}</span>
-          <span className="usuario-nombre">{sesion.nombreUsuario}</span>
+          <span className="usuario-datos">
+            <span className="usuario-nombre">{sesion.nombreUsuario}</span>
+            <span className="usuario-rol">Cuenta personal</span>
+          </span>
           <button type="button" className="boton-icono" onClick={() => void cerrar()} aria-label="Cerrar sesión" title="Cerrar sesión">
             <Icono nombre="salir" />
           </button>

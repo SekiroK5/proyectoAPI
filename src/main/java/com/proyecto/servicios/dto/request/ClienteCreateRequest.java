@@ -33,24 +33,23 @@ public class ClienteCreateRequest {
     @Schema(example = "Juan")
     @NotBlank(message = "El nombre es obligatorio y no puede contener solo espacios.")
     @Size(min = 2, max = 50, message = "El nombre debe tener entre 2 y 50 caracteres.")
-    @Pattern(regexp = SOLO_LETRAS, message = "El nombre solo puede contener letras y espacios.")
+    @Pattern(regexp = NOMBRE_PERSONA, message = "El nombre solo puede contener letras y espacios (sin números ni símbolos).")
     private String nombre;
 
     @Schema(description = "Opcional", example = "Carlos")
-    @Size(min = 2, max = 50, message = "El segundo nombre debe tener entre 2 y 50 caracteres.")
-    @Pattern(regexp = SOLO_LETRAS, message = "El segundo nombre solo puede contener letras y espacios.")
+    @Size(min = 2, max = 200, message = "El segundo nombre debe tener entre 2 y 200 caracteres.")
+    @Pattern(regexp = NOMBRE_PERSONA, message = "El segundo nombre solo puede contener letras y espacios (sin números ni símbolos).")
     private String segundoNombre;
 
     @Schema(example = "Pérez")
     @NotBlank(message = "El apellido paterno es obligatorio y no puede contener solo espacios.")
-    @Size(min = 2, max = 50, message = "El apellido paterno debe tener entre 2 y 50 caracteres.")
-    @Pattern(regexp = SOLO_LETRAS, message = "El apellido paterno solo puede contener letras y espacios.")
+    @Size(min = 3, max = 62, message = "El apellido paterno debe tener entre 3 y 62 caracteres.")
+    @Pattern(regexp = NOMBRE_PERSONA, message = "El apellido paterno solo puede contener letras y espacios (sin números ni símbolos).")
     private String apellidoPaterno;
 
-    @Schema(example = "López")
-    @NotBlank(message = "El apellido materno es obligatorio y no puede contener solo espacios.")
-    @Size(min = 2, max = 50, message = "El apellido materno debe tener entre 2 y 50 caracteres.")
-    @Pattern(regexp = SOLO_LETRAS, message = "El apellido materno solo puede contener letras y espacios.")
+    @Schema(description = "Obligatorio para nacionalidad mexicana; opcional para extranjeros (p. ej. Estados Unidos)", example = "López")
+    @Size(min = 3, max = 62, message = "El apellido materno debe tener entre 3 y 62 caracteres.")
+    @Pattern(regexp = NOMBRE_PERSONA, message = "El apellido materno solo puede contener letras y espacios (sin números ni símbolos).")
     private String apellidoMaterno;
 
     @Schema(example = "1995-05-20")
@@ -101,17 +100,17 @@ public class ClienteCreateRequest {
 
     @Schema(description = "Se guarda cifrada con BCrypt y nunca se devuelve", example = "Segura#2026")
     @NotEmpty(message = "La contraseña es obligatoria.")
-    @Pattern(regexp = CONTRASENA, message = "La contraseña debe tener entre 8 y 64 caracteres, sin espacios, "
-            + "con al menos una mayúscula, una minúscula, un número y un carácter especial.")
+    @Pattern(regexp = CONTRASENA, message = "La contraseña debe tener de 12 a 100 caracteres, sin espacios, "
+            + "con al menos una mayúscula, una minúscula, un número y un carácter especial (@$!%*?&.#_-).")
     private String contrasena;
 
     @Schema(example = "4771234567")
     @NotEmpty(message = "El teléfono es obligatorio.")
-    @Pattern(regexp = TELEFONO, message = "El teléfono debe contener exactamente 10 dígitos.")
+    @Pattern(regexp = TELEFONO, message = "El teléfono debe contener exactamente 10 dígitos y no puede ser solo ceros.")
     private String telefonoMovil;
 
     @Schema(description = "Opcional", example = "4779876543")
-    @Pattern(regexp = TELEFONO, message = "El teléfono alternativo debe contener exactamente 10 dígitos.")
+    @Pattern(regexp = TELEFONO, message = "El teléfono alternativo debe contener exactamente 10 dígitos y no puede ser solo ceros.")
     private String telefonoAlternativo;
 
     // ---------------- Domicilio ----------------
@@ -138,7 +137,32 @@ public class ClienteCreateRequest {
     @Digits(integer = 10, fraction = 2, message = "El ingreso mensual admite máximo 10 enteros y 2 decimales.")
     private BigDecimal ingresoMensual;
 
+    @Schema(description = "Tope del rango de ingreso elegido (GET /api/v1/catalogos/personales → rangosIngreso)", example = "30000.00")
+    @NotNull(message = "Seleccione su rango de ingreso mensual.")
+    private BigDecimal rangoIngreso;
+
+    /** El apellido materno es obligatorio para nacionalidad mexicana; otras nacionalidades pueden no tenerlo. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @jakarta.validation.constraints.AssertTrue(message = "El apellido materno es obligatorio para nacionalidad mexicana.")
+    public boolean isApellidoMaternoPresente() {
+        boolean mexicana = nacionalidad == null || nacionalidad.trim().equalsIgnoreCase("Mexicana");
+        return !mexicana || (apellidoMaterno != null && !apellidoMaterno.isBlank());
+    }
+
+    /** El ingreso real debe caer dentro del rango que eligio (p. ej. rango $20,001 a $30,000 → ingreso entre esos valores). */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @jakarta.validation.constraints.AssertTrue(message = "El ingreso mensual debe estar dentro del rango que eligió.")
+    public boolean isIngresoDentroDelRango() {
+        return rangoIngreso == null || ingresoMensual == null
+                || com.proyecto.servicios.validation.RangosIngreso.dentro(rangoIngreso, ingresoMensual);
+    }
+
     // ---------------- Normalizacion de entrada ----------------
+
+    /** Vacio cuenta como "sin apellido materno". */
+    public void setApellidoMaterno(String apellidoMaterno) {
+        this.apellidoMaterno = apellidoMaterno == null || apellidoMaterno.isBlank() ? null : apellidoMaterno.trim();
+    }
 
     public void setSegundoNombre(String segundoNombre) {
         this.segundoNombre = Texto.limpiar(segundoNombre);

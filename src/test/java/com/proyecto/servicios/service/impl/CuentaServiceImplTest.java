@@ -34,6 +34,9 @@ class CuentaServiceImplTest {
     @Mock
     private CuentaRepository cuentaRepository;
 
+    @org.mockito.Mock
+    private RegistroDepositos registroDepositos;
+
     @InjectMocks
     private CuentaServiceImpl cuentaService;
 

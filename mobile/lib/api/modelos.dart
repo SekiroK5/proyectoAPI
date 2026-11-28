@@ -75,12 +75,16 @@ class TokenRespuesta {
       : tokenAcceso = j['tokenAcceso'] as String,
         expiraEnSegundos = _entero(j['expiraEnSegundos']),
         nombreUsuario = j['nombreUsuario'] as String,
-        numeroCuenta = j['numeroCuenta'] as String;
+        numeroCuenta = j['numeroCuenta'] as String,
+        tokenRenovacion = j['tokenRenovacion'] as String?,
+        renovacionExpiraEnSegundos = j['renovacionExpiraEnSegundos'] == null ? 0 : _entero(j['renovacionExpiraEnSegundos']);
 
   final String tokenAcceso;
   final int expiraEnSegundos;
   final String nombreUsuario;
   final String numeroCuenta;
+  final String? tokenRenovacion;
+  final int renovacionExpiraEnSegundos;
 }
 
 class Verificacion {
@@ -162,9 +166,62 @@ class Cuenta {
   Cuenta.fromJson(Map<String, dynamic> j)
       : numeroCuenta = j['numeroCuenta'] as String,
         saldo = _numero(j['saldo']) ?? 0,
-        estatus = _texto(j['estatus']) ?? '';
+        estatus = _texto(j['estatus']) ?? '',
+        limiteDeposito = _numero(j['limiteDeposito']),
+        depositadoEnElMes = _numero(j['depositadoEnElMes']),
+        disponibleParaDepositar = _numero(j['disponibleParaDepositar']);
 
   final String numeroCuenta;
   final double saldo;
   final String estatus;
+
+  /// Ingreso mensual declarado: lo maximo que puede depositar en un mes.
+  final double? limiteDeposito;
+
+  /// Lo que ya deposito en el mes en curso.
+  final double? depositadoEnElMes;
+
+  /// Lo que todavia puede depositar este mes.
+  final double? disponibleParaDepositar;
+}
+
+/// Catalogos de datos personales del registro: (valor, texto) para sexo y estado civil.
+class CatalogosPersonales {
+  const CatalogosPersonales(this.sexos, this.estadosCiviles, this.nacionalidades, this.ocupaciones,
+      [this.rangosIngreso = _rangosBase]);
+
+  CatalogosPersonales.fromJson(Map<String, dynamic> j)
+      : sexos = _opciones(j['sexos']),
+        estadosCiviles = _opciones(j['estadosCiviles']),
+        nacionalidades = List<String>.from(j['nacionalidades'] as List? ?? const []),
+        ocupaciones = List<String>.from(j['ocupaciones'] as List? ?? const []),
+        rangosIngreso = j['rangosIngreso'] == null ? _rangosBase : _opciones(j['rangosIngreso']);
+
+  /// Rangos de ingreso mensual de respaldo: el valor es el tope del rango.
+  static const _rangosBase = [
+    ('10000.00', r'$1 a $10,000'), ('20000.00', r'$10,001 a $20,000'), ('30000.00', r'$20,001 a $30,000'),
+    ('40000.00', r'$30,001 a $40,000'), ('50000.00', r'$40,001 a $50,000'), ('60000.00', r'$50,001 a $60,000'),
+    ('70000.00', r'$60,001 a $70,000'), ('80000.00', r'$70,001 a $80,000'), ('90000.00', r'$80,001 a $90,000'),
+    ('100000.00', r'$90,001 a $100,000'), ('1000000.00', r'Más de $100,000'),
+  ];
+
+  /// Respaldo por si la API de catalogos no responde.
+  static const base = CatalogosPersonales(
+    [('M', 'Masculino'), ('F', 'Femenino'), ('O', 'Otro')],
+    [('SOLTERO', 'Soltero(a)'), ('CASADO', 'Casado(a)'), ('DIVORCIADO', 'Divorciado(a)'), ('VIUDO', 'Viudo(a)'), ('UNION_LIBRE', 'Unión libre')],
+    ['Mexicana', 'Otra'],
+    ['Empleado(a)', 'Estudiante', 'Comerciante', 'Otra'],
+  );
+
+  final List<(String, String)> sexos;
+  final List<(String, String)> estadosCiviles;
+  final List<String> nacionalidades;
+  final List<String> ocupaciones;
+
+  /// Rangos de ingreso mensual (valor = tope del rango, limita cada deposito).
+  final List<(String, String)> rangosIngreso;
+
+  static List<(String, String)> _opciones(Object? lista) => [
+        for (final o in (lista as List? ?? const [])) ((o as Map<String, dynamic>)['valor'] as String, o['texto'] as String),
+      ];
 }

@@ -39,7 +39,41 @@ class ApiCliente {
   /// La sesion se registra aqui para cerrarse cuando la API indica que el token ya no sirve.
   void Function()? alPerderSesion;
 
-  Future<dynamic> llamar(String metodo, String ruta, [Object? cuerpo]) async {
+  /// Token de un solo uso para renovar la sesion (rota en cada renovacion).
+  String? tokenRenovacion;
+
+  /// La sesion se registra aqui para guardar los tokens nuevos de cada renovacion (datos de TokenResponse).
+  void Function(Map<String, dynamic> datos)? alRenovar;
+
+  /// Renovacion en curso: si varias peticiones reciben 401 a la vez, todas esperan la misma (single-flight).
+  Future<bool>? _renovacionEnCurso;
+
+  /// Renueva la sesion con el token de renovacion; la API entrega un acceso y una renovacion nuevos.
+  Future<bool> renovarSesion() {
+    final renovacion = tokenRenovacion;
+    if (renovacion == null) return Future.value(false);
+    return _renovacionEnCurso ??= () async {
+      try {
+        final r = await _http
+            .post(Uri.parse('$_baseUrl/api/v1/auth/refresh'),
+                headers: {'Content-Type': 'application/json'}, body: jsonEncode({'tokenRenovacion': renovacion}))
+            .timeout(const Duration(seconds: 20));
+        if (r.statusCode != 200) return false;
+        final datos = (jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>)['datos'] as Map<String, dynamic>?;
+        if (datos == null) return false;
+        token = datos['tokenAcceso'] as String;
+        tokenRenovacion = datos['tokenRenovacion'] as String?;
+        alRenovar?.call(datos);
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        _renovacionEnCurso = null;
+      }
+    }();
+  }
+
+  Future<dynamic> llamar(String metodo, String ruta, [Object? cuerpo, bool reintento = false]) async {
     final uri = Uri.parse('$_baseUrl$ruta');
     final encabezados = <String, String>{
       if (cuerpo != null) 'Content-Type': 'application/json',
@@ -72,6 +106,10 @@ class ApiCliente {
           : 'Error ${respuesta.statusCode} del servidor.';
       final error = ApiException(respuesta.statusCode, mensaje);
       if (error.sesionVencida) {
+        // Token de acceso vencido: se renueva una vez y se repite la peticion
+        if (!reintento && await renovarSesion()) {
+          return llamar(metodo, ruta, cuerpo, true);
+        }
         alPerderSesion?.call();
       }
       throw error;

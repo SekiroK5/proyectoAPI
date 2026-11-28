@@ -18,6 +18,7 @@ import com.proyecto.servicios.repository.sf.ClienteRepository;
 import com.proyecto.servicios.seguridad.IntentosFallidos;
 import com.proyecto.servicios.seguridad.TokenJwt;
 import com.proyecto.servicios.seguridad.Totp;
+import com.proyecto.servicios.seguridad.TokensRenovacion;
 import com.proyecto.servicios.seguridad.VerificacionCorreo;
 import com.proyecto.servicios.service.AuthService;
 import lombok.extern.slf4j.Slf4j;
@@ -57,6 +58,8 @@ public class AuthServiceImpl implements AuthService {
     private final Totp totp;
     private final IntentosFallidos intentosFallidos;
     private final String emisorA2F;
+    private final TokensRenovacion tokensRenovacion;
+
     /** Se compara contra este hash cuando el usuario no existe, para que la respuesta tarde lo mismo. */
     private final String hashFicticio;
 
@@ -66,7 +69,9 @@ public class AuthServiceImpl implements AuthService {
                            Totp totp,
                            IntentosFallidos intentosFallidos,
                            VerificacionCorreo verificacionCorreo,
+                           TokensRenovacion tokensRenovacion,
                            @Value("${seguridad.a2f.emisor}") String emisorA2F) {
+        this.tokensRenovacion = tokensRenovacion;
         this.clienteRepository = clienteRepository;
         this.verificacionCorreo = verificacionCorreo;
         this.passwordEncoder = passwordEncoder;
@@ -101,6 +106,14 @@ public class AuthServiceImpl implements AuthService {
         intentosFallidos.reiniciar(cliente);
         if (!Boolean.TRUE.equals(cliente.getCorreoVerificado())) {
             log.info("Contrasena validada para cliente ID={}; falta confirmar el correo", cliente.getId());
+            // Se envia un codigo nuevo en cada inicio de sesion (respetando la espera entre envios),
+            // porque el del registro pudo vencer o no haber llegado.
+            if (verificacionCorreo.segundosParaReenviar(cliente) == 0) {
+                if (!verificacionCorreo.emitir(cliente, PropositoCodigo.CONFIRMAR_CORREO)) {
+                    log.warn("No se pudo enviar el codigo de confirmacion al cliente ID={}", cliente.getId());
+                }
+                clienteRepository.save(cliente);
+            }
             return ApiResponse.exito(HttpStatus.OK,
                     "Contraseña correcta. Confirme su correo con el código que le enviamos.",
                     pasoSiguiente(cliente, PasoLogin.VERIFICAR_CORREO));
@@ -251,12 +264,37 @@ public class AuthServiceImpl implements AuthService {
         return enviado ? null : ApiResponse.error(HttpStatus.SERVICE_UNAVAILABLE, MSG_CORREO_NO_ENVIADO);
     }
 
+    /** Sesion nueva: token de acceso (5 min) y token de renovacion de una familia nueva. */
     private TokenResponse sesion(Cliente cliente) {
+        String familia = UUID.randomUUID().toString();
+        return sesion(cliente, familia, tokensRenovacion.emitir(cliente.getId(), familia));
+    }
+
+    private TokenResponse sesion(Cliente cliente, String familia, String tokenRenovacion) {
         String numeroCuenta = cliente.getCuenta() != null ? cliente.getCuenta().getNumeroCuenta() : null;
         return new TokenResponse(
-                tokenJwt.emitirAcceso(cliente.getId(), cliente.getNombreUsuario()),
-                "Bearer", tokenJwt.segundosAcceso(), cliente.getNombreUsuario(), numeroCuenta);
+                tokenJwt.emitirAcceso(cliente.getId(), cliente.getNombreUsuario(), familia),
+                "Bearer", tokenJwt.segundosAcceso(), cliente.getNombreUsuario(), numeroCuenta,
+                tokenRenovacion, tokensRenovacion.segundosVigencia());
     }
+
+    @Override
+    @Transactional("sfTransactionManager")
+    public ApiResponse<TokenResponse> renovarSesion(com.proyecto.servicios.dto.request.RenovacionRequest request) {
+        Optional<TokensRenovacion.Renovacion> renovacion = tokensRenovacion.rotar(request.getTokenRenovacion());
+        if (renovacion.isEmpty()) {
+            return ApiResponse.error(HttpStatus.UNAUTHORIZED, MSG_SESION_VENCIDA);
+        }
+        Optional<Cliente> encontrado = clienteRepository.findById(renovacion.get().clienteId());
+        if (encontrado.isEmpty() || !Boolean.TRUE.equals(encontrado.get().getActivo()) || intentosFallidos.estaBloqueado(encontrado.get())) {
+            tokensRenovacion.revocarFamilia(renovacion.get().familia());
+            return ApiResponse.error(HttpStatus.UNAUTHORIZED, MSG_SESION_VENCIDA);
+        }
+        return ApiResponse.exito(HttpStatus.OK, "Sesión renovada.",
+                sesion(encontrado.get(), renovacion.get().familia(), renovacion.get().token()));
+    }
+
+    static final String MSG_SESION_VENCIDA = "Su sesión terminó. Inicie sesión de nuevo.";
 
     private LoginResponse pasoSiguiente(Cliente cliente, PasoLogin paso) {
         return new LoginResponse(paso, MetodoA2F.TOTP,

@@ -31,10 +31,13 @@ public class RegistroTransacciones {
 
     private final CuentaRepository cuentaRepository;
     private final TransaccionRepository transaccionRepository;
+    private final TicketPago ticketPago;
 
-    public RegistroTransacciones(CuentaRepository cuentaRepository, TransaccionRepository transaccionRepository) {
+    public RegistroTransacciones(CuentaRepository cuentaRepository, TransaccionRepository transaccionRepository,
+                                 TicketPago ticketPago) {
         this.cuentaRepository = cuentaRepository;
         this.transaccionRepository = transaccionRepository;
+        this.ticketPago = ticketPago;
     }
 
     /**
@@ -67,7 +70,9 @@ public class RegistroTransacciones {
         guardarRespuesta(tx, resultado);
         tx.setEstatus(EstatusTransaccion.APLICADA);
         log.info("Transaccion ID={} APLICADA autorizacion={}", tx.getId(), tx.getNumAutorizacion());
-        return transaccionRepository.save(tx);
+        Transaccion guardada = transaccionRepository.save(tx);
+        ticketPago.programar(guardada);
+        return guardada;
     }
 
     /** GestoPago no aplico la operacion (o nunca se envio): se devuelve el saldo apartado. */
@@ -84,7 +89,9 @@ public class RegistroTransacciones {
         guardarRespuesta(tx, resultado);
         tx.setEstatus(EstatusTransaccion.RECHAZADA);
         log.info("Transaccion ID={} RECHAZADA codigo={}; saldo devuelto", tx.getId(), tx.getCodigoRespuesta());
-        return transaccionRepository.save(tx);
+        Transaccion guardada = transaccionRepository.save(tx);
+        ticketPago.programar(guardada);
+        return guardada;
     }
 
     /** Sin respuesta de GestoPago: el saldo sigue apartado hasta confirmarla con confirmTx. */
@@ -98,7 +105,9 @@ public class RegistroTransacciones {
         tx.setEstatus(EstatusTransaccion.PENDIENTE_CONFIRMACION);
         log.warn("Transaccion ID={} PENDIENTE_CONFIRMACION: {}", tx.getId(),
                 resultado.error() != null ? resultado.error() : "GestoPago respondio codigo " + resultado.codigo());
-        return transaccionRepository.save(tx);
+        Transaccion guardada = transaccionRepository.save(tx);
+        ticketPago.programar(guardada);
+        return guardada;
     }
 
     /**

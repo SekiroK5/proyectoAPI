@@ -19,6 +19,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
   int _pagina = 0;
   int _totalPaginas = 1;
   String? _estatus;
+  DateTimeRange? _rango;
   String? _error;
   bool _cargando = false;
   bool _iniciado = false;
@@ -48,7 +49,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
       _error = null;
     });
     try {
-      final r = await Dependencias.of(context).servicios.historial(_pagina, _tamanio, estatus: _estatus);
+      final r = await Dependencias.of(context).servicios.historial(_pagina, _tamanio, estatus: _estatus, desde: _rango?.start, hasta: _rango?.end);
       if (!mounted) return;
       setState(() {
         _transacciones.addAll(r.datos.contenido);
@@ -115,6 +116,36 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
               selected: _estatus == valor,
               onSelected: (_) {
                 setState(() => _estatus = valor);
+                _reiniciar();
+              },
+            ),
+          // Filtro por fechas: el selector solo permite fechas reales y "hasta" igual o posterior a "desde"
+          ActionChip(
+            key: const Key('filtro-fechas'),
+            avatar: const Icon(Icons.date_range, size: 18),
+            label: Text(_rango == null
+                ? 'Fechas'
+                : '${_rango!.start.toIso8601String().substring(0, 10)} a ${_rango!.end.toIso8601String().substring(0, 10)}'),
+            onPressed: () async {
+              final hoy = DateTime.now();
+              final elegido = await showDateRangePicker(
+                context: context,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(hoy.year, hoy.month, hoy.day),
+                initialDateRange: _rango,
+                helpText: 'Desde / hasta',
+              );
+              if (elegido != null) {
+                setState(() => _rango = elegido);
+                _reiniciar();
+              }
+            },
+          ),
+          if (_rango != null)
+            ActionChip(
+              label: const Text('Quitar fechas'),
+              onPressed: () {
+                setState(() => _rango = null);
                 _reiniciar();
               },
             ),

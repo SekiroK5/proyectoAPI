@@ -27,6 +27,9 @@ function detalleFila(tx: Transaccion): string | undefined {
 export function Historial() {
   const [pagina, setPagina] = useState(0)
   const [estatus, setEstatus] = useState<EstatusTransaccion | ''>('')
+  const [desde, setDesde] = useState('')
+  const [hasta, setHasta] = useState('')
+  const rangoInvalido = !!desde && !!hasta && hasta < desde
   const [datos, setDatos] = useState<Pagina<Transaccion> | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,12 +37,13 @@ export function Historial() {
     let vigente = true
     setDatos(null)
     setError(null)
+    if (rangoInvalido) return
     pagos
-      .historial(pagina, TAMANIO, estatus || undefined)
+      .historial(pagina, TAMANIO, estatus || undefined, desde || undefined, hasta || undefined)
       .then((r) => vigente && setDatos(r.datos ?? null))
       .catch((err) => vigente && setError(mensajeDeError(err)))
     return () => { vigente = false }
-  }, [pagina, estatus])
+  }, [pagina, estatus, desde, hasta, rangoInvalido])
 
   return (
     <section>
@@ -58,8 +62,25 @@ export function Historial() {
           </button>
         ))}
       </fieldset>
+      <div className="filtro-fechas">
+        <label className="campo">
+          <span>Desde</span>
+          <input type="date" value={desde} max={hasta || undefined} onChange={(e) => { setPagina(0); setDesde(e.target.value) }} />
+        </label>
+        <label className="campo">
+          <span>Hasta</span>
+          <input type="date" value={hasta} min={desde || undefined} aria-invalid={rangoInvalido || undefined}
+            onChange={(e) => { setPagina(0); setHasta(e.target.value) }} />
+          {rangoInvalido && <span className="error-campo">Debe ser igual o posterior a "Desde".</span>}
+        </label>
+        {(desde || hasta) && (
+          <button type="button" className="boton fantasma chico" onClick={() => { setDesde(''); setHasta(''); setPagina(0) }}>
+            Quitar fechas
+          </button>
+        )}
+      </div>
       {error && <Aviso tipo="error">{error}</Aviso>}
-      {!error && !datos && <Cargando texto="Cargando historial…" />}
+      {!error && !datos && !rangoInvalido && <Cargando texto="Cargando historial…" />}
       {datos?.contenido.length === 0 && (
         <Vacio icono="recibo" titulo={estatus ? 'Sin pagos con ese estatus' : 'Aún no tiene pagos'}
           accion={<Link className="boton" to="/catalogo">Ir al catálogo</Link>}>

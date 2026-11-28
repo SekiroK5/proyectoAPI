@@ -42,4 +42,7 @@ public class ClienteResponse {
     private Boolean activo;
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaActualizacion;
+
+    /** Solo en el registro: token temporal para confirmar el correo de inmediato (POST /api/v1/auth/correo/verificacion). */
+    private String tokenVerificacionCorreo;
 }

@@ -19,6 +19,9 @@ public interface ClienteService {
     /** Registra al cliente y le abre automaticamente una cuenta ACTIVA con el saldo inicial del sistema. */
     ApiResponse<ClienteResponse> registrar(ClienteCreateRequest request);
 
+    /** Si el correo, usuario, CURP o RFC ya esta registrado (para avisar en el registro mientras se escribe). */
+    ApiResponse<com.proyecto.servicios.dto.response.DisponibilidadResponse> disponibilidad(String campo, String valor);
+
     /** Primera pagina del listado general de clientes. */
     ApiResponse<PaginaResponse<ClienteResponse>> listar();
 

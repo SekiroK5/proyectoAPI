@@ -1,5 +1,6 @@
 package com.proyecto.servicios.dto.request;
 
+import com.proyecto.servicios.validation.ValidacionPatrones;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.proyecto.servicios.util.Texto;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -55,11 +56,11 @@ public class TransaccionRequest {
     private BigDecimal monto;
 
     @Schema(description = "Recargas (tipoFront 1): número a recargar o referencia, de 10 a 20 caracteres", example = "5555555551")
-    @Pattern(regexp = "^[A-Za-z0-9]{10,20}$", message = "El teléfono debe tener de 10 a 20 caracteres alfanuméricos.")
+    @Pattern(regexp = "^(?!0+$)[A-Za-z0-9]{10,20}$", message = "El teléfono debe tener de 10 a 20 caracteres alfanuméricos y no puede ser solo ceros.")
     private String telefono;
 
     @Schema(description = "Pago de servicios (tipoFront 2): referencia del recibo, de 1 a 100 caracteres", example = "25720381")
-    @Pattern(regexp = "^[A-Za-z0-9-]{1,100}$", message = "La referencia debe tener de 1 a 100 caracteres (letras, números o '-').")
+    @Pattern(regexp = ValidacionPatrones.REFERENCIA, message = "La referencia debe tener de 4 a 60 caracteres (letras, números, '-' o '_') y no puede ser solo ceros.")
     private String referencia;
 
     @Schema(description = "Pago de servicios: folio devuelto por POST /api/v1/referencias/verificacion (vigente 15 min, un solo uso)",

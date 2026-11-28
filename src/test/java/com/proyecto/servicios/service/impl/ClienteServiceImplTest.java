@@ -70,7 +70,9 @@ class ClienteServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        clienteService = new ClienteServiceImpl(clienteRepository, cuentaRepository, passwordEncoder, verificacionCorreo, new BigDecimal("0.00"));
+        clienteService = new ClienteServiceImpl(clienteRepository, cuentaRepository, passwordEncoder, verificacionCorreo,
+                org.mockito.Mockito.mock(com.proyecto.servicios.seguridad.TokenJwt.class),
+                org.mockito.Mockito.mock(com.proyecto.servicios.seguridad.ValidadorDominioCorreo.class), new BigDecimal("0.00"));
     }
 
     // ======================== Datos de prueba ========================
@@ -202,7 +204,9 @@ class ClienteServiceImplTest {
     @DisplayName("No arranca si el saldo inicial configurado es negativo")
     void saldoInicialNegativo() {
         BigDecimal negativo = new BigDecimal("-1");
-        assertThatThrownBy(() -> new ClienteServiceImpl(clienteRepository, cuentaRepository, passwordEncoder, verificacionCorreo, negativo))
+        assertThatThrownBy(() -> new ClienteServiceImpl(clienteRepository, cuentaRepository, passwordEncoder, verificacionCorreo,
+                org.mockito.Mockito.mock(com.proyecto.servicios.seguridad.TokenJwt.class),
+                org.mockito.Mockito.mock(com.proyecto.servicios.seguridad.ValidadorDominioCorreo.class), negativo))
                 .isInstanceOf(IllegalStateException.class);
     }
 
@@ -434,5 +438,18 @@ class ClienteServiceImplTest {
         when(clienteRepository.findByNombreIgnoreCaseAndCorreoElectronico(any(), any())).thenReturn(Optional.empty());
 
         esError(clienteService.eliminar(eliminacion()), HttpStatus.NOT_FOUND, ClienteServiceImpl.MSG_NO_ENCONTRADO);
+    }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("Disponibilidad: correo ocupado, usuario libre (en minúsculas), formato inválido y campo desconocido")
+    void disponibilidad() {
+        when(clienteRepository.existsByCorreoElectronico("juan.perez@correo.com")).thenReturn(true);
+        when(clienteRepository.existsByNombreUsuario("nuevo.usuario")).thenReturn(false);
+
+        assertThat(clienteService.disponibilidad("correo", " Juan.Perez@correo.com ").getDatos().disponible()).isFalse();
+        assertThat(clienteService.disponibilidad("usuario", "Nuevo.Usuario").getDatos().disponible()).isTrue();
+        assertThat(clienteService.disponibilidad("correo", "no-es-correo").getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(clienteService.disponibilidad("telefono", "5512345678").getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(clienteService.disponibilidad("curp", "").getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 }

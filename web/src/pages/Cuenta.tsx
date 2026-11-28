@@ -40,6 +40,11 @@ export function Cuenta() {
   async function depositar(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     setAviso(null)
+    const disponible = cuenta?.disponibleParaDepositar ? Number(cuenta.disponibleParaDepositar) : null
+    if (disponible !== null && Number(monto) > disponible) {
+      setAviso({ tipo: 'error', texto: `No puede depositar más de lo que gana. Este mes le quedan ${dinero(disponible)} por depositar.` })
+      return
+    }
     if (!/^\d{1,10}(\.\d{1,2})?$/.test(monto) || Number(monto) <= 0) {
       setAviso({ tipo: 'error', texto: 'Escriba un monto válido mayor a cero (máximo 2 decimales).' })
       return
@@ -68,7 +73,7 @@ export function Cuenta() {
       <div className="tarjeta tarjeta-bancaria">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span className="etiqueta">Hola, {sesion?.nombreUsuario}</span>
-          <span className="insignia sin-punto" style={{ background: 'rgb(255 255 255 / 18%)', color: '#fff' }}>{cuenta.estatus}</span>
+          <span className="insignia sin-punto" style={{ background: 'var(--acento)', color: 'var(--acento-texto)' }}>{cuenta.estatus}</span>
         </div>
         <div>
           <span className="etiqueta">Saldo disponible</span>
@@ -90,7 +95,14 @@ export function Cuenta() {
         <label className="campo">
           <span>Monto (MXN)</span>
           <input inputMode="decimal" value={monto} placeholder="0.00"
-            onChange={(e) => setMonto(e.target.value.replace(/[^\d.]/g, '').slice(0, 13))} required />
+            onChange={(e) => setMonto(e.target.value.replace(/[^\d.]/g, '').slice(0, 13))} required
+            aria-invalid={cuenta?.disponibleParaDepositar && Number(monto) > Number(cuenta.disponibleParaDepositar) ? true : undefined} />
+          {cuenta?.disponibleParaDepositar && (
+            <span className={Number(monto) > Number(cuenta.disponibleParaDepositar) ? 'error-campo' : 'ayuda-campo'}>
+              Este mes puede depositar hasta {dinero(cuenta.disponibleParaDepositar)} (gana {dinero(cuenta.limiteDeposito)} al mes
+              {Number(cuenta.depositadoEnElMes) > 0 ? ` y ya depositó ${dinero(cuenta.depositadoEnElMes)}` : ''}).
+            </span>
+          )}
         </label>
         <fieldset className="montos-rapidos">
           <legend className="oculto-visual">Montos rápidos</legend>

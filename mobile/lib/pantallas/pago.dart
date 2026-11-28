@@ -67,6 +67,14 @@ class _PantallaPagoState extends State<PantallaPago> {
       setState(() => _error = 'Escriba la referencia.');
       return;
     }
+    if (referencia.length < 4) {
+      setState(() => _error = 'La referencia debe tener al menos 4 caracteres.');
+      return;
+    }
+    if (RegExp(r'^0+$').hasMatch(referencia)) {
+      setState(() => _error = 'La referencia no puede ser solo ceros.');
+      return;
+    }
     if (p.referenciaEsTelefono && !RegExp(r'^\d{10}$').hasMatch(referencia)) {
       setState(() => _error = 'La referencia de este servicio es un número de teléfono de 10 dígitos.');
       return;
@@ -88,8 +96,8 @@ class _PantallaPagoState extends State<PantallaPago> {
 
   void _aResumen() {
     setState(() => _error = null);
-    if (p.esRecarga && !p.sinTelefono && !RegExp(r'^\d{10}$').hasMatch(_telefono.text)) {
-      setState(() => _error = 'Escriba un número de teléfono de 10 dígitos.');
+    if (p.esRecarga && !p.sinTelefono && !RegExp(r'^(?!0+$)\d{10}$').hasMatch(_telefono.text)) {
+      setState(() => _error = 'Escriba un número de teléfono de 10 dígitos (no solo ceros).');
       return;
     }
     if (p.esServicio && _verificacion == null) {
@@ -237,9 +245,9 @@ class _PantallaPagoState extends State<PantallaPago> {
             ),
           TextField(
             controller: _referencia,
-            maxLength: 100,
+            maxLength: p.referenciaEsTelefono ? 10 : 60,
             keyboardType: p.referenciaEsTelefono ? TextInputType.number : TextInputType.text,
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9-]'))],
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_-]'))],
             decoration: InputDecoration(
               labelText: p.referenciaEsTelefono ? 'Número de teléfono (10 dígitos)' : 'Referencia del recibo',
             ),

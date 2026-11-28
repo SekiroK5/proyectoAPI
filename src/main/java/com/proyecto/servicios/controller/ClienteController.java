@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -51,6 +52,15 @@ public class ClienteController {
     public ResponseEntity<ApiResponse<ClienteResponse>> registrar(@Valid @RequestBody ClienteCreateRequest request) {
         log.info("POST /api/v1/clientes");
         return responder(clienteService.registrar(request));
+    }
+
+    @Operation(summary = "Revisar si un dato del registro ya está en uso",
+            description = "Público. campo = correo, usuario, curp o rfc. Devuelve disponible=true/false. Respuestas: 200, 400.")
+    @GetMapping("/disponibilidad")
+    public ResponseEntity<ApiResponse<com.proyecto.servicios.dto.response.DisponibilidadResponse>> disponibilidad(
+            @RequestParam String campo, @RequestParam String valor) {
+        log.info("GET /api/v1/clientes/disponibilidad campo={}", campo);
+        return responder(clienteService.disponibilidad(campo, valor));
     }
 
     @Operation(summary = "Listar clientes",

@@ -8,18 +8,22 @@ import '../api/api_cliente.dart';
 import '../api/modelos.dart';
 import '../api/servicios.dart';
 
-/// Sesion del usuario. El token se guarda en el almacenamiento seguro del dispositivo (Keystore en
-/// Android) y se cierra sola al vencer o cuando la API indica que ya no es valido.
+/// Sesion del usuario. El token de acceso dura 5 minutos; 60 s antes de vencer se avisa para seguir
+/// conectado (se renueva con el token de renovacion, que rota en cada uso). Si el usuario no responde, se
+/// cierra por inactividad. Los tokens se guardan en el almacenamiento seguro del dispositivo (Keystore).
 class Sesion extends ChangeNotifier {
   Sesion(this.servicios, {FlutterSecureStorage? almacen}) : _almacen = almacen ?? const FlutterSecureStorage() {
     servicios.api.alPerderSesion = () => _limpiar('Su sesión terminó. Inicie sesión de nuevo.');
+    servicios.api.alRenovar = (datos) => _guardarRenovacion(TokenRespuesta.fromJson(datos));
   }
 
-  static const _clave = 'gestopago.sesion';
+  static const _clave = 'pagora.sesion';
+  static const _avisoAntes = Duration(seconds: 60);
 
   final Servicios servicios;
   final FlutterSecureStorage _almacen;
-  Timer? _temporizador;
+  Timer? _temporizadorAviso;
+  Timer? _temporizadorFin;
 
   String? nombreUsuario;
   String? numeroCuenta;
@@ -29,17 +33,29 @@ class Sesion extends ChangeNotifier {
   String? aviso;
   bool cargando = true;
 
+  /// true durante los 60 s previos al vencimiento: la app muestra el aviso "Seguir conectado".
+  final porVencer = ValueNotifier<bool>(false);
+
   bool get activa => servicios.api.token != null;
 
-  /// Recupera la sesion guardada si aun no vence.
+  DateTime? get expira => _expira;
+
+  /// Recupera la sesion guardada; si el acceso vencio pero la renovacion sigue vigente, la renueva.
   Future<void> cargar() async {
     try {
       final texto = await _almacen.read(key: _clave);
       if (texto != null) {
         final datos = jsonDecode(texto) as Map<String, dynamic>;
         final expira = DateTime.parse(datos['expira'] as String);
+        final renovacionExpira = DateTime.tryParse(datos['renovacionExpira'] as String? ?? '');
+        final renovacion = datos['renovacion'] as String?;
         if (expira.isAfter(DateTime.now())) {
-          _aplicar(datos['token'] as String, datos['usuario'] as String, datos['cuenta'] as String, expira);
+          _aplicar(datos['token'] as String, renovacion, datos['usuario'] as String, datos['cuenta'] as String, expira);
+        } else if (renovacion != null && renovacionExpira != null && renovacionExpira.isAfter(DateTime.now())) {
+          servicios.api.tokenRenovacion = renovacion;
+          nombreUsuario = datos['usuario'] as String;
+          numeroCuenta = datos['cuenta'] as String;
+          if (!await servicios.api.renovarSesion()) await _limpiar(null);
         } else {
           await _almacen.delete(key: _clave);
         }
@@ -52,14 +68,38 @@ class Sesion extends ChangeNotifier {
   }
 
   Future<void> iniciar(TokenRespuesta token) async {
-    final expira = DateTime.now().add(Duration(seconds: token.expiraEnSegundos));
-    _aplicar(token.tokenAcceso, token.nombreUsuario, token.numeroCuenta, expira);
     aviso = null;
+    await _guardarRenovacion(token);
+  }
+
+  /// Boton "Seguir conectado" del aviso.
+  Future<void> seguirConectado() async {
+    if (!await servicios.api.renovarSesion()) {
+      await _limpiar('Su sesión terminó. Inicie sesión de nuevo.');
+    }
+  }
+
+  Future<void> cerrar() async {
+    try {
+      // Revoca el token de acceso y la sesion de renovacion en el servidor
+      await servicios.cerrarSesion();
+    } on ApiException {
+      // Aunque el servidor no responda, la sesion local se cierra
+    }
+    await _limpiar(null);
+  }
+
+  Future<void> _guardarRenovacion(TokenRespuesta token) async {
+    final ahora = DateTime.now();
+    final expira = ahora.add(Duration(seconds: token.expiraEnSegundos));
+    _aplicar(token.tokenAcceso, token.tokenRenovacion, token.nombreUsuario, token.numeroCuenta, expira);
     try {
       await _almacen.write(
         key: _clave,
         value: jsonEncode({
           'token': token.tokenAcceso,
+          'renovacion': token.tokenRenovacion,
+          'renovacionExpira': ahora.add(Duration(seconds: token.renovacionExpiraEnSegundos)).toIso8601String(),
           'usuario': token.nombreUsuario,
           'cuenta': token.numeroCuenta,
           'expira': expira.toIso8601String(),
@@ -71,28 +111,28 @@ class Sesion extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> cerrar() async {
-    try {
-      // Revoca el token en el servidor para que no siga sirviendo
-      await servicios.cerrarSesion();
-    } on ApiException {
-      // Aunque el servidor no responda, la sesion local se cierra
-    }
-    await _limpiar(null);
-  }
-
-  void _aplicar(String token, String usuario, String cuenta, DateTime expira) {
+  void _aplicar(String token, String? renovacion, String usuario, String cuenta, DateTime expira) {
     servicios.api.token = token;
+    servicios.api.tokenRenovacion = renovacion;
     nombreUsuario = usuario;
     numeroCuenta = cuenta;
     _expira = expira;
-    _temporizador?.cancel();
-    _temporizador = Timer(_expira!.difference(DateTime.now()), () => _limpiar('Su sesión venció. Inicie sesión de nuevo.'));
+    porVencer.value = false;
+    _temporizadorAviso?.cancel();
+    _temporizadorFin?.cancel();
+    final restante = expira.difference(DateTime.now());
+    final hastaAviso = restante - _avisoAntes;
+    _temporizadorAviso = Timer(hastaAviso.isNegative ? Duration.zero : hastaAviso, () => porVencer.value = true);
+    _temporizadorFin = Timer(restante.isNegative ? Duration.zero : restante,
+        () => _limpiar('Su sesión se cerró por inactividad. Inicie sesión de nuevo.'));
   }
 
   Future<void> _limpiar(String? mensaje) async {
-    _temporizador?.cancel();
+    _temporizadorAviso?.cancel();
+    _temporizadorFin?.cancel();
+    porVencer.value = false;
     servicios.api.token = null;
+    servicios.api.tokenRenovacion = null;
     nombreUsuario = null;
     numeroCuenta = null;
     _expira = null;
@@ -107,7 +147,9 @@ class Sesion extends ChangeNotifier {
 
   @override
   void dispose() {
-    _temporizador?.cancel();
+    _temporizadorAviso?.cancel();
+    _temporizadorFin?.cancel();
+    porVencer.dispose();
     super.dispose();
   }
 }

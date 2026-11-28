@@ -197,32 +197,79 @@ class DetalleTransaccion extends StatelessWidget {
   }
 }
 
-/// Logotipo y nombre de la plataforma con el degradado de la marca.
+/// Nombre de la aplicacion (igual que en la web).
+const nombreApp = 'Pagora';
+
+/// Colores de la marca Pagora (iguales a los de la web).
+const colorPrimario = Color(0xFF0A7A5A);
+const colorAcento = Color(0xFFC6F24E);
+const colorTinta = Color(0xFF0C1D1B);
+const colorTintaTenue = Color(0xFF9DB5AD);
+
+/// Isotipo de Pagora: una "P" abierta con un punto que representa el pago completado.
+class Isotipo extends StatelessWidget {
+  const Isotipo({super.key, this.tamanio = 44});
+
+  final double tamanio;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(tamanio), painter: _PintorIsotipo());
+}
+
+class _PintorIsotipo extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 40);
+    canvas.drawRRect(RRect.fromLTRBR(0, 0, 40, 40, const Radius.circular(12)), Paint()..color = colorAcento);
+    final trazo = Paint()
+      ..color = colorTinta
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final p = Path()
+      ..moveTo(13.5, 30)
+      ..lineTo(13.5, 10.5)
+      ..lineTo(22, 10.5)
+      ..arcToPoint(const Offset(22, 24.5), radius: const Radius.circular(7))
+      ..lineTo(17.5, 24.5);
+    canvas.drawPath(p, trazo);
+    canvas.drawCircle(const Offset(28.5, 29), 2.7, Paint()..color = colorTinta);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Logotipo, nombre y lema de la plataforma.
 class EncabezadoMarca extends StatelessWidget {
   const EncabezadoMarca({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
       children: [
-        Container(
-          width: 44,
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(gradient: degradadoMarca, borderRadius: BorderRadius.circular(13)),
-          child: const Text('G', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Isotipo(),
+            const SizedBox(width: 10),
+            Text(nombreApp,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+          ],
         ),
-        const SizedBox(width: 10),
-        Text('GestoPago', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text('Tus servicios y recargas, pagados al momento.',
+            textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }
 }
 
-/// Degradado de la marca (igual que en la web).
+/// Degradado de la marca (igual que en la web): tinta oscura a verde esmeralda.
 const degradadoMarca = LinearGradient(
-  colors: [Color(0xFF2754E6), Color(0xFF6B3FF0)],
+  colors: [Color(0xFF0C1D1B), Color(0xFF11332D), Color(0xFF0F4A3C)],
+  stops: [0, 0.6, 1],
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
 );

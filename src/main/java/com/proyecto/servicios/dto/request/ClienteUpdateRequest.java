@@ -42,7 +42,7 @@ public class ClienteUpdateRequest extends ClienteLlaveRequest {
 
     @Schema(description = "Nuevo nombre (opcional)", example = "Juan")
     @Size(min = 2, max = 50, message = "El nuevo nombre debe tener entre 2 y 50 caracteres.")
-    @Pattern(regexp = SOLO_LETRAS, message = "El nuevo nombre solo puede contener letras y espacios.")
+    @Pattern(regexp = NOMBRE_PERSONA, message = "El nuevo nombre solo puede contener letras y espacios (sin números ni símbolos).")
     private String nuevoNombre;
 
     @Schema(description = "Nuevo correo electrónico (opcional); debe ser único", example = "juan.nuevo@correo.com")
@@ -54,15 +54,15 @@ public class ClienteUpdateRequest extends ClienteLlaveRequest {
     // ---------------- Datos personales ----------------
 
     @Schema(type = "string", nullable = true, description = "Omitido: sin cambio. null: se elimina el valor.", example = "Carlos")
-    private Optional<@Size(min = 2, max = 50, message = "El segundo nombre debe tener entre 2 y 50 caracteres.")
-            @Pattern(regexp = SOLO_LETRAS, message = "El segundo nombre solo puede contener letras y espacios.") String> segundoNombre;
+    private Optional<@Size(min = 2, max = 200, message = "El segundo nombre debe tener entre 2 y 200 caracteres.")
+            @Pattern(regexp = NOMBRE_PERSONA, message = "El segundo nombre solo puede contener letras y espacios (sin números ni símbolos).") String> segundoNombre;
 
-    @Size(min = 2, max = 50, message = "El apellido paterno debe tener entre 2 y 50 caracteres.")
-    @Pattern(regexp = SOLO_LETRAS, message = "El apellido paterno solo puede contener letras y espacios.")
+    @Size(min = 3, max = 62, message = "El apellido paterno debe tener entre 3 y 62 caracteres.")
+    @Pattern(regexp = NOMBRE_PERSONA, message = "El apellido paterno solo puede contener letras y espacios (sin números ni símbolos).")
     private String apellidoPaterno;
 
-    @Size(min = 2, max = 50, message = "El apellido materno debe tener entre 2 y 50 caracteres.")
-    @Pattern(regexp = SOLO_LETRAS, message = "El apellido materno solo puede contener letras y espacios.")
+    @Size(min = 3, max = 62, message = "El apellido materno debe tener entre 3 y 62 caracteres.")
+    @Pattern(regexp = NOMBRE_PERSONA, message = "El apellido materno solo puede contener letras y espacios (sin números ni símbolos).")
     private String apellidoMaterno;
 
     @Past(message = "La fecha de nacimiento no puede ser una fecha futura.")

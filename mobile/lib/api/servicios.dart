@@ -43,9 +43,11 @@ class Servicios {
 
   Future<void> cerrarSesion() => api.llamar('POST', '/api/v1/auth/logout');
 
-  Future<String> registrar(Map<String, dynamic> alta) async {
+  /// Crea la cuenta; devuelve el mensaje y el token para confirmar el correo de inmediato.
+  Future<(String, String?)> registrar(Map<String, dynamic> alta) async {
     final json = await api.llamar('POST', '/api/v1/clientes', alta) as Map<String, dynamic>;
-    return json['mensaje'] as String? ?? 'Cuenta creada.';
+    final datos = json['datos'] as Map<String, dynamic>?;
+    return (json['mensaje'] as String? ?? 'Cuenta creada.', datos?['tokenVerificacionCorreo'] as String?);
   }
 
   // ---------- Catalogo (GET /productosList devuelve la lista directa) ----------
@@ -91,10 +93,16 @@ class Servicios {
           },
           Transaccion.fromJson);
 
-  Future<Respuesta<Pagina<Transaccion>>> historial(int pagina, int tamanio, {String? estatus}) => _datos(
+  Future<Respuesta<Pagina<Transaccion>>> historial(int pagina, int tamanio, {String? estatus, DateTime? desde, DateTime? hasta}) => _datos(
       'POST',
       '/api/v1/transaccion/historial',
-      {'pagina': pagina, 'tamanio': tamanio, 'estatus': ?estatus},
+      {
+        'pagina': pagina,
+        'tamanio': tamanio,
+        'estatus': ?estatus,
+        'desde': ?desde?.toIso8601String().substring(0, 10),
+        'hasta': ?hasta?.toIso8601String().substring(0, 10),
+      },
       (j) => Pagina.fromJson(j, Transaccion.fromJson));
 
   Future<Respuesta<Transaccion>> detalle(int id) =>
@@ -109,5 +117,40 @@ class Servicios {
     final json = await api.llamar('POST', '/api/v1/cuentas/deposito',
         {'numeroCuenta': numeroCuenta, 'monto': monto, 'codigoA2F': codigoA2F}) as Map<String, dynamic>;
     return json['mensaje'] as String? ?? 'Depósito realizado.';
+  }
+
+  // ---------- Catalogos del registro y direcciones de cualquier pais (sin sesion) ----------
+
+  Future<dynamic> _lista(String ruta) async => ((await api.llamar('GET', ruta)) as Map<String, dynamic>)['datos'];
+
+  Future<CatalogosPersonales> catalogosPersonales() async =>
+      CatalogosPersonales.fromJson(await _lista('/api/v1/catalogos/personales') as Map<String, dynamic>);
+
+  /// Lista de (codigo ISO, nombre en espanol).
+  Future<List<(String, String)>> paises() async => [
+        for (final p in (await _lista('/api/v1/catalogos/paises') as List? ?? const []))
+          ((p as Map<String, dynamic>)['codigo'] as String, p['nombre'] as String),
+      ];
+
+  Future<List<String>> estados(String pais) async =>
+      List<String>.from(await _lista('/api/v1/catalogos/estados?pais=${Uri.encodeQueryComponent(pais)}') as List? ?? const []);
+
+  Future<List<String>> ciudades(String pais, String estado) async => List<String>.from(await _lista(
+          '/api/v1/catalogos/ciudades?pais=${Uri.encodeQueryComponent(pais)}&estado=${Uri.encodeQueryComponent(estado)}')
+      as List? ?? const []);
+
+  /// Estado, municipio (Mexico, catalogo SEPOMEX) y lugares (colonias o ciudades) de un codigo postal;
+  /// lanza ApiException 404 si no existe.
+  Future<(String?, String?, List<String>)> codigoPostal(String pais, String cp) async {
+    final d = await _lista('/api/v1/catalogos/codigo-postal?pais=${Uri.encodeQueryComponent(pais)}&cp=${Uri.encodeQueryComponent(cp)}')
+        as Map<String, dynamic>;
+    return (d['estado'] as String?, d['municipio'] as String?, List<String>.from(d['lugares'] as List? ?? const []));
+  }
+
+  /// true si el correo, usuario, CURP o RFC todavia no lo usa otra cuenta (se revisa durante el registro).
+  Future<bool> disponible(String campo, String valor) async {
+    final json = await api.llamar('GET',
+        '/api/v1/clientes/disponibilidad?campo=$campo&valor=${Uri.encodeQueryComponent(valor)}') as Map<String, dynamic>;
+    return (json['datos'] as Map<String, dynamic>)['disponible'] == true;
   }
 }

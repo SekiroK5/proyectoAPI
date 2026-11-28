@@ -48,6 +48,8 @@ public class ClienteServiceImpl implements ClienteService {
     private final CuentaRepository cuentaRepository;
     private final PasswordEncoder passwordEncoder;
     private final VerificacionCorreo verificacionCorreo;
+    private final com.proyecto.servicios.seguridad.TokenJwt tokenJwt;
+    private final com.proyecto.servicios.seguridad.ValidadorDominioCorreo validadorDominio;
     private final BigDecimal saldoInicial;
     private final SecureRandom random = new SecureRandom();
 
@@ -55,7 +57,11 @@ public class ClienteServiceImpl implements ClienteService {
                               CuentaRepository cuentaRepository,
                               PasswordEncoder passwordEncoder,
                               VerificacionCorreo verificacionCorreo,
+                              com.proyecto.servicios.seguridad.TokenJwt tokenJwt,
+                              com.proyecto.servicios.seguridad.ValidadorDominioCorreo validadorDominio,
                               @Value("${onboarding.cuenta.saldo-inicial:0.00}") BigDecimal saldoInicial) {
+        this.tokenJwt = tokenJwt;
+        this.validadorDominio = validadorDominio;
         // Regla: el saldo inicial lo define el sistema y no puede ser negativo
         if (saldoInicial == null || saldoInicial.signum() < 0) {
             throw new IllegalStateException("La propiedad onboarding.cuenta.saldo-inicial no puede ser negativa");
@@ -68,9 +74,62 @@ public class ClienteServiceImpl implements ClienteService {
     }
 
     @Override
+    @Transactional(value = "sfTransactionManager", readOnly = true)
+    public ApiResponse<com.proyecto.servicios.dto.response.DisponibilidadResponse> disponibilidad(String campo, String valor) {
+        String texto = valor == null ? "" : valor.trim();
+        if (campo == null || texto.isEmpty() || texto.length() > 100) {
+            return ApiResponse.error(HttpStatus.BAD_REQUEST, "Indique el campo y el valor a revisar.");
+        }
+        String formato;
+        boolean existe;
+        switch (campo) {
+            case "correo" -> {
+                String correo = com.proyecto.servicios.util.Texto.minusculas(texto);
+                formato = correo.matches(com.proyecto.servicios.validation.ValidacionPatrones.CORREO)
+                        ? validadorDominio.problema(correo)
+                        : "El correo electrónico no tiene un formato válido.";
+                existe = formato == null && clienteRepository.existsByCorreoElectronico(correo);
+            }
+            case "usuario" -> {
+                String usuario = com.proyecto.servicios.util.Texto.minusculas(texto);
+                formato = usuario.matches("^[a-zA-Z0-9._-]{4,50}$") ? null : "El nombre de usuario no tiene un formato válido.";
+                existe = formato == null && clienteRepository.existsByNombreUsuario(usuario);
+            }
+            case "curp" -> {
+                String curp = com.proyecto.servicios.util.Texto.mayusculas(texto);
+                formato = curp.matches(com.proyecto.servicios.validation.ValidacionPatrones.CURP) ? null : "La CURP no cumple con el formato oficial.";
+                existe = formato == null && clienteRepository.existsByCurp(curp);
+            }
+            case "rfc" -> {
+                String rfc = com.proyecto.servicios.util.Texto.mayusculas(texto);
+                formato = rfc.matches(com.proyecto.servicios.validation.ValidacionPatrones.RFC) ? null : "El RFC no cumple con el formato oficial.";
+                existe = formato == null && clienteRepository.existsByRfc(rfc);
+            }
+            default -> {
+                return ApiResponse.error(HttpStatus.BAD_REQUEST, "El campo debe ser correo, usuario, curp o rfc.");
+            }
+        }
+        if (formato != null) {
+            return ApiResponse.error(HttpStatus.BAD_REQUEST, formato);
+        }
+        String mensaje = existe ? MENSAJES_EN_USO.get(campo) : "Disponible.";
+        return ApiResponse.exito(HttpStatus.OK, mensaje, new com.proyecto.servicios.dto.response.DisponibilidadResponse(campo, !existe));
+    }
+
+    private static final java.util.Map<String, String> MENSAJES_EN_USO = java.util.Map.of(
+            "correo", "Este correo electrónico ya está registrado. Use otro o inicie sesión.",
+            "usuario", "Este nombre de usuario ya está en uso. Elija otro.",
+            "curp", "Ya existe una cuenta con esta CURP.",
+            "rfc", "Ya existe una cuenta con este RFC.");
+
+    @Override
     @Transactional("sfTransactionManager")
     public ApiResponse<ClienteResponse> registrar(ClienteCreateRequest request) {
         // La mayoria de edad y los formatos ya los validaron las anotaciones del DTO (@Valid)
+        String dominio = validadorDominio.problema(request.getCorreoElectronico());
+        if (dominio != null) {
+            return ApiResponse.error(HttpStatus.BAD_REQUEST, dominio);
+        }
         String duplicado = buscarDatoDuplicado(request);
         if (duplicado != null) {
             log.warn("Alta rechazada: {}", duplicado);
@@ -93,9 +152,12 @@ public class ClienteServiceImpl implements ClienteService {
 
         log.info("Cliente registrado ID={}, cuenta={}", guardado.getId(), cuenta.getNumeroCuenta());
         String mensaje = correoEnviado
-                ? "Cliente registrado correctamente. Le enviamos un código a su correo para confirmarlo al iniciar sesión."
-                : "Cliente registrado correctamente. No pudimos enviar el código a su correo; al iniciar sesión puede pedir otro.";
-        return ApiResponse.exito(HttpStatus.CREATED, mensaje, ClienteMapper.aResponse(guardado));
+                ? "Cuenta creada. Le enviamos un código a su correo: escríbalo para confirmarlo."
+                : "Cuenta creada. No pudimos enviar el código a su correo; pida otro con \"Reenviar código\".";
+        ClienteResponse respuesta = ClienteMapper.aResponse(guardado);
+        // Permite confirmar el correo en ese momento, sin iniciar sesion primero
+        respuesta.setTokenVerificacionCorreo(tokenJwt.emitirVerificacionCorreo(guardado.getId(), guardado.getNombreUsuario()));
+        return ApiResponse.exito(HttpStatus.CREATED, mensaje, respuesta);
     }
 
     @Override

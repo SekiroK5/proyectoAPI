@@ -91,7 +91,7 @@ void main() {
 
   testWidgets('sin sesion muestra el inicio de sesion y valida los campos', (tester) async {
     final sesion = Sesion(Servicios(ApiCliente(baseUrl: 'http://api', cliente: MockClient((_) async => _json(500, {})))));
-    await tester.pumpWidget(GestoPagoApp(sesion: sesion));
+    await tester.pumpWidget(PagoraApp(sesion: sesion));
     await tester.runAsync(sesion.cargar);
     await tester.pumpAndSettle();
 
@@ -110,7 +110,7 @@ void main() {
           : _json(500, {})),
     );
     final sesion = Sesion(Servicios(api));
-    await tester.pumpWidget(GestoPagoApp(sesion: sesion));
+    await tester.pumpWidget(PagoraApp(sesion: sesion));
     await tester.runAsync(sesion.cargar);
     await tester.pumpAndSettle();
 
@@ -121,8 +121,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Segundo factor'), findsOneWidget);
-    expect(find.text('Use su app autenticadora o pida un código por correo.'), findsOneWidget);
-    expect(find.byType(SegmentedButton<bool>), findsOneWidget);
+    expect(find.text('¿Cómo quiere confirmar que es usted? Elija una opción.'), findsOneWidget);
+    expect(find.byKey(const Key('metodo-app')), findsOneWidget);
+    expect(find.byKey(const Key('metodo-correo')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('metodo-app')));
+    await tester.pumpAndSettle();
+    expect(find.text('Escriba el código de 6 dígitos que muestra su app autenticadora.'), findsOneWidget);
+    expect(find.text('Usar otro método'), findsOneWidget);
   });
 
   testWidgets('correo sin confirmar muestra el paso del codigo del correo con reenvio', (tester) async {
@@ -133,7 +139,7 @@ void main() {
           : _json(500, {})),
     );
     final sesion = Sesion(Servicios(api));
-    await tester.pumpWidget(GestoPagoApp(sesion: sesion));
+    await tester.pumpWidget(PagoraApp(sesion: sesion));
     await tester.runAsync(sesion.cargar);
     await tester.pumpAndSettle();
 
