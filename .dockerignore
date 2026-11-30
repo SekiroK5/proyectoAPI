@@ -1,0 +1,12 @@
+# Solo se necesita el codigo de la API; lo demas no entra a la imagen
+web/
+mobile/
+docs/
+build/
+.gradle/
+.idea/
+.vscode/
+.claude/
+*.log
+.env
+config/gestopago.properties

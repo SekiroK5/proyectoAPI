@@ -20,16 +20,20 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Envia los codigos de la plataforma por SMTP (por ejemplo Gmail con una contrasena de aplicacion), en HTML
- * con la imagen de la marca y una version de texto plano para los clientes de correo que no muestran HTML.
- * <p>
- * Si no hay cuenta de correo configurada ({@code MAIL_USERNAME} vacio) se trabaja en modo desarrollo:
- * el codigo se escribe en la consola de la API para poder probar el flujo en local sin enviar correos.
+ * Envia los correos de la plataforma (codigos y tickets de pago) en HTML y en texto plano. Hay dos formas:
+ * <ul>
+ *   <li><b>Brevo</b> (API por HTTPS) si hay {@code BREVO_API_KEY}: funciona en la nube (Railway bloquea SMTP
+ *       en sus planes Free, Trial y Hobby). El remitente es {@code MAIL_REMITENTE}, verificado en Brevo.</li>
+ *   <li><b>SMTP</b> (por ejemplo Gmail con contrasena de aplicacion) si hay {@code MAIL_USERNAME}.</li>
+ * </ul>
+ * Sin ninguna de las dos se trabaja en modo desarrollo: el codigo se escribe en la consola de la API.
  */
 @Component
 @Slf4j
@@ -37,18 +41,98 @@ public class EnvioCorreo {
 
     static final String REMITENTE_NOMBRE = "Pagora";
 
-    private final ObjectProvider<JavaMailSender> mailSender;
-    private final String remitente;
-
-    public EnvioCorreo(ObjectProvider<JavaMailSender> mailSender,
-                       @Value("${spring.mail.username:}") String remitente) {
-        this.mailSender = mailSender;
-        this.remitente = remitente == null ? "" : remitente.trim();
+    /** Envio por la API de Brevo; reemplazable en las pruebas. */
+    interface ClienteBrevo {
+        void enviar(String apiKey, Map<String, Object> cuerpo);
     }
 
-    /** true si hay cuenta SMTP configurada; false en modo desarrollo (codigo en consola). */
+    private final ObjectProvider<JavaMailSender> mailSender;
+    private final String remitente;
+    private final String brevoApiKey;
+    private final ClienteBrevo brevo;
+
+    /** Solo SMTP (pruebas y uso local). */
+    public EnvioCorreo(ObjectProvider<JavaMailSender> mailSender, String remitente) {
+        this(mailSender, remitente, "", (ClienteBrevo) null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public EnvioCorreo(ObjectProvider<JavaMailSender> mailSender,
+                       @Value("${correo.remitente:${spring.mail.username:}}") String remitente,
+                       @Value("${correo.brevo.api-key:}") String brevoApiKey,
+                       @Value("${correo.brevo.url:https://api.brevo.com/v3/smtp/email}") String brevoUrl) {
+        this(mailSender, remitente, brevoApiKey, clienteHttp(brevoUrl));
+    }
+
+    EnvioCorreo(ObjectProvider<JavaMailSender> mailSender, String remitente, String brevoApiKey, ClienteBrevo brevo) {
+        this.mailSender = mailSender;
+        this.remitente = remitente == null ? "" : remitente.trim();
+        this.brevoApiKey = brevoApiKey == null ? "" : brevoApiKey.trim();
+        this.brevo = brevo;
+    }
+
+    private static ClienteBrevo clienteHttp(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        org.springframework.http.client.SimpleClientHttpRequestFactory fabrica = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        fabrica.setConnectTimeout(10_000);
+        fabrica.setReadTimeout(15_000);
+        org.springframework.web.client.RestClient cliente = org.springframework.web.client.RestClient.builder()
+                .baseUrl(url).requestFactory(fabrica).build();
+        return (apiKey, cuerpo) -> cliente.post()
+                .header("api-key", apiKey)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .accept(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(cuerpo)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    /** true si se envia por la API de Brevo (hay llave y remitente). */
+    boolean usaBrevo() {
+        return !brevoApiKey.isEmpty() && !remitente.isEmpty() && brevo != null;
+    }
+
+    /** true si hay Brevo o cuenta SMTP configurada; false en modo desarrollo (codigo en consola). */
     public boolean configurado() {
-        return !remitente.isEmpty() && mailSender.getIfAvailable() != null;
+        return usaBrevo() || (!remitente.isEmpty() && mailSender.getIfAvailable() != null);
+    }
+
+    /** Envia un correo ya armado por Brevo o por SMTP; true si salio. */
+    private boolean enviar(String destino, String nombre, String asunto, String texto, String html) {
+        if (usaBrevo()) {
+            Map<String, Object> cuerpo = new LinkedHashMap<>();
+            cuerpo.put("sender", Map.of("name", REMITENTE_NOMBRE, "email", remitente));
+            cuerpo.put("to", List.of(nombre == null || nombre.isBlank() ? Map.of("email", destino) : Map.of("email", destino, "name", nombre)));
+            cuerpo.put("subject", asunto);
+            cuerpo.put("htmlContent", html);
+            cuerpo.put("textContent", texto);
+            try {
+                brevo.enviar(brevoApiKey, cuerpo);
+                return true;
+            } catch (org.springframework.web.client.RestClientResponseException ex) {
+                log.error("Brevo rechazo el correo a {}: HTTP {}", enmascarar(destino), ex.getStatusCode().value());
+                return false;
+            } catch (RuntimeException ex) {
+                log.error("No se pudo enviar el correo a {} por Brevo: {}", enmascarar(destino), ex.getClass().getSimpleName());
+                return false;
+            }
+        }
+        try {
+            JavaMailSender sender = mailSender.getObject();
+            MimeMessage mensaje = sender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mensaje, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(new InternetAddress(remitente, REMITENTE_NOMBRE, StandardCharsets.UTF_8.name()));
+            helper.setTo(destino);
+            helper.setSubject(asunto);
+            helper.setText(texto, html);
+            sender.send(mensaje);
+            return true;
+        } catch (MailException | MessagingException | UnsupportedEncodingException ex) {
+            log.error("No se pudo enviar el correo a {}: {}", enmascarar(destino), ex.getClass().getSimpleName());
+            return false;
+        }
     }
 
     /**
@@ -63,21 +147,12 @@ public class EnvioCorreo {
             return true;
         }
         Plantilla plantilla = Plantilla.de(proposito);
-        try {
-            JavaMailSender sender = mailSender.getObject();
-            MimeMessage mensaje = sender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mensaje, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(new InternetAddress(remitente, REMITENTE_NOMBRE, StandardCharsets.UTF_8.name()));
-            helper.setTo(destino);
-            helper.setSubject(plantilla.asunto());
-            helper.setText(texto(plantilla, nombre, codigo, minutosVigencia), html(plantilla, nombre, codigo, minutosVigencia));
-            sender.send(mensaje);
-            log.info("Codigo {} enviado a {}", proposito, enmascarar(destino));
-            return true;
-        } catch (MailException | MessagingException | UnsupportedEncodingException ex) {
-            log.error("No se pudo enviar el correo a {}: {}", enmascarar(destino), ex.getClass().getSimpleName());
-            return false;
+        boolean enviado = enviar(destino, nombre, plantilla.asunto(),
+                texto(plantilla, nombre, codigo, minutosVigencia), html(plantilla, nombre, codigo, minutosVigencia));
+        if (enviado) {
+            log.info("Codigo {} enviado a {} ({})", proposito, enmascarar(destino), usaBrevo() ? "Brevo" : "SMTP");
         }
+        return enviado;
     }
 
     /** Textos de cada tipo de correo. */
@@ -199,21 +274,11 @@ public class EnvioCorreo {
             log.warn("[MODO DESARROLLO] Correo sin configurar. Ticket {} UPC={} para <{}>", t.estatus(), t.upc(), enmascarar(t.destino()));
             return true;
         }
-        try {
-            JavaMailSender sender = mailSender.getObject();
-            MimeMessage mensaje = sender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mensaje, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(new InternetAddress(remitente, REMITENTE_NOMBRE, StandardCharsets.UTF_8.name()));
-            helper.setTo(t.destino());
-            helper.setSubject(vista.asunto() + " · " + t.servicio());
-            helper.setText(textoTicket(t, vista), htmlTicket(t, vista));
-            sender.send(mensaje);
+        boolean enviado = enviar(t.destino(), t.nombre(), vista.asunto() + " · " + t.servicio(), textoTicket(t, vista), htmlTicket(t, vista));
+        if (enviado) {
             log.info("Ticket {} UPC={} enviado a {}", t.estatus(), t.upc(), enmascarar(t.destino()));
-            return true;
-        } catch (MailException | MessagingException | UnsupportedEncodingException ex) {
-            log.error("No se pudo enviar el ticket a {}: {}", enmascarar(t.destino()), ex.getClass().getSimpleName());
-            return false;
         }
+        return enviado;
     }
 
     /** Renglones del detalle del ticket (solo los que tienen dato). */

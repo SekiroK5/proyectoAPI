@@ -1,0 +1,10 @@
+# Lo que no se sube al desplegar la API en Railway (la web se despliega aparte desde web/).
+# Las rutas empiezan con "/" para excluir solo las carpetas de la raiz (no, por ejemplo, src/.../config/).
+/web/
+/mobile/
+/docs/
+/build/
+/.gradle/
+/.claude/
+/.env
+/config/
