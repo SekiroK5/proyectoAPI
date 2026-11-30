@@ -239,6 +239,8 @@ class _PantallaPagoState extends State<PantallaPago> {
                 Image.network(
                   p.imagenReferenciaUrl!,
                   semanticLabel: 'Ubicación de la referencia en el recibo',
+                  // En web el servidor de GestoPago no manda CORS: se muestra con <img> del navegador
+                  webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                   errorBuilder: (_, _, _) => const Text('Imagen no disponible.'),
                 ),
               ],

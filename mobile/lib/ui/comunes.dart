@@ -52,6 +52,8 @@ class Logo extends StatelessWidget {
           url!,
           fit: BoxFit.contain,
           semanticLabel: 'Logotipo de $nombre',
+          // En web el servidor de GestoPago no manda CORS: se muestra con <img> del navegador
+          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
           errorBuilder: (_, _, _) => respaldo,
         ),
       ),
