@@ -34,7 +34,7 @@ class EnvioCorreoBrevoTest {
         assertThat((Map<String, String>) c.get("sender")).containsEntry("name", "Cobalto").containsEntry("email", "pagora.app@gmail.com");
         assertThat((List<Map<String, String>>) c.get("to")).first().satisfies(d -> assertThat(d).containsEntry("email", "ana@correo.com"));
         assertThat(c.get("subject")).isEqualTo("Tu código para iniciar sesión en Cobalto");
-        assertThat((String) c.get("htmlContent")).contains("123&nbsp;456");
+        assertThat(((String) c.get("htmlContent")).replaceAll("<[^>]+>", "").replaceAll("&nbsp;|\\s", "")).contains("123456");
         assertThat((String) c.get("textContent")).contains("123456");
     }
 

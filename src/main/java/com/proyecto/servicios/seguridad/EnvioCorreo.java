@@ -181,59 +181,109 @@ public class EnvioCorreo {
 
     static String texto(Plantilla p, String nombre, String codigo, long minutos) {
         return """
+                COBALTO · %s
+                ----------------------------------------
+
                 Hola %s:
 
                 %s
 
-                Tu código: %s
+                    CÓDIGO DE SEGURIDAD:  %s
 
-                Vence en %d minutos y solo se puede usar una vez.
+                Vigencia: %d minutos · uso único.
 
                 %s
 
-                Nunca te pediremos este código por teléfono ni por mensaje.
-                — Cobalto
-                """.formatted(nombre, p.explicacion(), codigo, minutos, p.aviso());
+                Cobalto nunca te pedirá este código por teléfono, mensaje o correo.
+
+                ----------------------------------------
+                Mensaje automático de Cobalto. No respondas a este correo.
+                """.formatted(p.titulo().toUpperCase(Locale.forLanguageTag("es-MX")), nombre, p.explicacion(), codigo, minutos, p.aviso());
     }
 
     static String html(Plantilla p, String nombre, String codigo, long minutos) {
-        String codigoSeparado = codigo.substring(0, 3) + "&nbsp;" + codigo.substring(3);
+        // Cada digito en su propia casilla; entre la tercera y la cuarta, un espacio (se lee "123 456")
+        StringBuilder casillas = new StringBuilder();
+        for (int i = 0; i < codigo.length(); i++) {
+            if (i == 3) {
+                casillas.append("<td style=\"width:14px;\">&nbsp;</td>");
+            }
+            casillas.append("<td align=\"center\" style=\"width:44px;height:54px;border:1px solid #cfd7e6;border-radius:8px;background:#f7f9fc;")
+                    .append("font-family:'SFMono-Regular',Consolas,'Courier New',monospace;font-size:26px;font-weight:700;color:#0b1b33;\">")
+                    .append(esc(codigo.substring(i, i + 1)))
+                    .append("</td>");
+            if (i < codigo.length() - 1 && i != 2) {
+                casillas.append("<td style=\"width:6px;\"></td>");
+            }
+        }
+        String cuerpo = """
+                <p style="margin:0 0 6px;font-size:15px;line-height:1.6;color:#0b1b33;">Hola <strong>%s</strong>,</p>
+                <p style="margin:0 0 26px;font-size:15px;line-height:1.6;color:#46546b;">%s</p>
+                <p style="margin:0 0 10px;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#6b7891;font-weight:600;">Código de seguridad</p>
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px;"><tr>%s</tr></table>
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 0;font-size:13px;color:#46546b;">
+                  <tr>
+                    <td style="padding:0 22px 0 0;"><span style="color:#6b7891;">Vigencia</span><br><strong style="color:#0b1b33;">%d minutos</strong></td>
+                    <td style="padding:0 0 0 22px;border-left:1px solid #e3e8f1;"><span style="color:#6b7891;">Uso</span><br><strong style="color:#0b1b33;">Una sola vez</strong></td>
+                  </tr>
+                </table>
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin:28px 0 0;">
+                  <tr><td style="border-left:3px solid #2350d8;background:#f4f7fe;padding:14px 16px;font-size:13px;line-height:1.55;color:#33405a;">
+                    <strong style="color:#0b1b33;">Aviso de seguridad.</strong> %s Cobalto nunca te pedirá este código por teléfono, mensaje o correo.
+                  </td></tr>
+                </table>
+                """.formatted(
+                esc(nombre == null ? "" : nombre), esc(p.explicacion()), casillas, minutos, esc(p.aviso()));
+        return documento(p.titulo(), "Tu código es " + codigo + ". Vence en " + minutos + " minutos.",
+                "Código de seguridad", "Vence en " + minutos + " min", cuerpo,
+                "Recibiste este correo porque se solicitó un código para tu cuenta de Cobalto.");
+    }
+
+    /**
+     * Estructura comun de todos los correos (formato de documento): franja azul, encabezado blanco con el
+     * logotipo a la izquierda y el tipo de documento a la derecha, cuerpo y pie con texto legal.
+     */
+    static String documento(String titulo, String preencabezado, String tipoDocumento, String datoDocumento,
+                            String cuerpo, String notaPie) {
         return """
                 <!DOCTYPE html>
                 <html lang="es">
-                <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%1$s</title></head>
-                <body style="margin:0;padding:0;background:#f4f6fb;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0b1b33;">
-                  <span style="display:none;max-height:0;overflow:hidden;opacity:0;">Tu código es %2$s. Vence en %3$d minutos.</span>
-                  <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:32px 12px;">
+                <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>%1$s</title></head>
+                <body style="margin:0;padding:0;background:#eef1f6;font-family:'Segoe UI',-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#0b1b33;">
+                  <span style="display:none;max-height:0;overflow:hidden;opacity:0;">%2$s</span>
+                  <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#eef1f6;padding:36px 12px;">
                     <tr><td align="center">
-                      <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e3e8f1;">
+                      <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #dfe4ee;border-top:4px solid #2350d8;border-radius:6px;">
                         <tr>
-                          <td bgcolor="#0b1b33" style="background:#0b1b33;background-image:linear-gradient(135deg,#0b1b33,#1a3fb8);padding:26px 32px;">
-                            <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-                              <td style="width:40px;height:40px;border-radius:11px;background:#2350d8;color:#ffffff;font-weight:800;font-size:20px;text-align:center;">C</td>
-                              <td style="padding-left:12px;color:#ffffff;font-size:20px;font-weight:800;">Cobalto</td>
+                          <td style="padding:24px 32px 20px;border-bottom:1px solid #e9edf4;">
+                            <table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>
+                              <td valign="middle">
+                                <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+                                  <td align="center" valign="middle" style="width:34px;height:34px;border-radius:8px;background:#2350d8;color:#ffffff;font-weight:700;font-size:18px;">C</td>
+                                  <td style="padding-left:10px;">
+                                    <div style="font-size:17px;font-weight:700;color:#0b1b33;letter-spacing:-0.2px;">Cobalto</div>
+                                    <div style="font-size:11px;color:#6b7891;">Pagos de servicios y recargas</div>
+                                  </td>
+                                </tr></table>
+                              </td>
+                              <td align="right" valign="middle">
+                                <div style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#2350d8;font-weight:700;">%3$s</div>
+                                <div style="font-size:12px;color:#6b7891;margin-top:2px;">%4$s</div>
+                              </td>
                             </tr></table>
                           </td>
                         </tr>
                         <tr>
-                          <td style="padding:32px;">
-                            <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#0b1b33;">%1$s</h1>
-                            <p style="margin:0 0 6px;font-size:15px;line-height:1.55;">Hola %4$s,</p>
-                            <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#3b4659;">%5$s</p>
-                            <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
-                              <tr><td align="center" style="background:#ebf0fe;border-radius:14px;padding:22px 12px;">
-                                <div style="font-size:13px;color:#5b667d;margin-bottom:6px;">Tu código de verificación</div>
-                                <div style="font-family:'Courier New',Consolas,monospace;font-size:36px;font-weight:700;letter-spacing:6px;color:#2350d8;">%6$s</div>
-                                <div style="font-size:13px;color:#5b667d;margin-top:8px;">Vence en %3$d minutos · solo se puede usar una vez</div>
-                              </td></tr>
-                            </table>
-                            <p style="margin:24px 0 0;font-size:13px;line-height:1.55;color:#5b667d;">%7$s</p>
-                            <p style="margin:12px 0 0;font-size:13px;line-height:1.55;color:#5b667d;">Nunca te pediremos este código por teléfono ni por mensaje.</p>
+                          <td style="padding:30px 32px 32px;">
+                            <h1 style="margin:0 0 18px;font-size:20px;line-height:1.3;font-weight:700;color:#0b1b33;">%1$s</h1>
+                            %5$s
                           </td>
                         </tr>
                         <tr>
-                          <td style="padding:18px 32px;background:#f7f9fc;border-top:1px solid #e3e8f1;font-size:12px;color:#8a93a6;text-align:center;">
-                            Este es un mensaje automático de Cobalto. No respondas a este correo.
+                          <td style="padding:18px 32px 22px;background:#f7f9fc;border-top:1px solid #e9edf4;font-size:11px;line-height:1.6;color:#7a869c;">
+                            %6$s<br>
+                            Este es un mensaje automático; por favor no respondas a este correo.<br>
+                            <span style="color:#9aa4b6;">© Cobalto · Pagos de servicios y recargas</span>
                           </td>
                         </tr>
                       </table>
@@ -241,9 +291,7 @@ public class EnvioCorreo {
                   </table>
                 </body>
                 </html>
-                """.formatted(
-                HtmlUtils.htmlEscape(p.titulo()), codigo, minutos, HtmlUtils.htmlEscape(nombre == null ? "" : nombre),
-                HtmlUtils.htmlEscape(p.explicacion()), codigoSeparado, HtmlUtils.htmlEscape(p.aviso()));
+                """.formatted(esc(titulo), esc(preencabezado), esc(tipoDocumento), esc(datoDocumento), cuerpo, esc(notaPie));
     }
 
     // ======================== Ticket de pago ========================
@@ -316,89 +364,91 @@ public class EnvioCorreo {
         return monto == null ? "" : NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX")).format(monto);
     }
 
+    /** Datos que se muestran en fuente de codigo (folios, identificadores y cuenta). */
+    private static final java.util.Set<String> DATOS_CODIGO = java.util.Set.of(
+            "Referencia", "Folio de autorización", "Id de transacción", "PIN / folio de canje", "Identificador (UPC)",
+            "Cuenta de cargo", "Código de rechazo");
+
     static String textoTicket(TicketPago.Ticket t, VistaTicket vista) {
+        String linea = "----------------------------------------\n";
         StringBuilder sb = new StringBuilder();
-        sb.append("Hola ").append(t.nombre()).append(":\n\n").append(vista.titulo()).append(": ").append(importe(t.monto())).append("\n");
+        sb.append("COBALTO · COMPROBANTE DE OPERACIÓN\n").append(linea).append('\n');
+        sb.append("Hola ").append(t.nombre()).append(":\n\n");
+        sb.append("Estatus: ").append(vista.titulo()).append('\n');
+        sb.append("Monto:   ").append(importe(t.monto())).append('\n');
         if (t.motivo() != null) {
-            sb.append(t.motivo()).append('\n');
+            sb.append('\n').append(t.motivo()).append('\n');
         }
         if (t.estatus() == EstatusTransaccion.RECHAZADA) {
             sb.append("El importe se devolvió a tu cuenta.\n");
         }
-        sb.append('\n');
+        sb.append('\n').append("DETALLE DE LA OPERACIÓN\n").append(linea);
         for (String[] f : renglones(t)) {
             sb.append(f[0]).append(": ").append(f[1]).append('\n');
         }
         if (t.leyenda() != null) {
-            sb.append("\nInformación del producto:\n").append(t.leyenda()).append('\n');
+            sb.append('\n').append("INFORMACIÓN DEL PRODUCTO\n").append(linea).append(t.leyenda()).append('\n');
         }
-        sb.append("\nSi no reconoces esta operación, cambia tu contraseña y contáctanos.\n— Cobalto\n");
+        sb.append('\n').append(linea)
+                .append("Conserva este comprobante para cualquier aclaración.\n")
+                .append("¿No reconoces esta operación? Cambia tu contraseña y contáctanos.\n")
+                .append("Mensaje automático de Cobalto. No respondas a este correo.\n");
         return sb.toString();
     }
 
     static String htmlTicket(TicketPago.Ticket t, VistaTicket vista) {
         StringBuilder filas = new StringBuilder();
-        for (String[] f : renglones(t)) {
-            filas.append("<tr><td style=\"padding:8px 0;color:#5b667d;font-size:14px;border-bottom:1px solid #eef1f7;\">")
+        List<String[]> renglones = renglones(t);
+        for (int i = 0; i < renglones.size(); i++) {
+            String[] f = renglones.get(i);
+            String borde = i < renglones.size() - 1 ? "border-bottom:1px solid #eef1f6;" : "";
+            String fuente = DATOS_CODIGO.contains(f[0])
+                    ? "font-family:'SFMono-Regular',Consolas,'Courier New',monospace;font-size:13px;"
+                    : "font-size:14px;";
+            String color = "Código de rechazo".equals(f[0]) ? vista.color() : "#0b1b33";
+            filas.append("<tr><td valign=\"top\" style=\"padding:11px 0;width:44%;font-size:13px;color:#6b7891;").append(borde).append("\">")
                     .append(esc(f[0]))
-                    .append("</td><td align=\"right\" style=\"padding:8px 0;font-size:14px;font-weight:600;color:#0b1b33;border-bottom:1px solid #eef1f7;word-break:break-all;\">")
+                    .append("</td><td align=\"right\" valign=\"top\" style=\"padding:11px 0;").append(fuente)
+                    .append("font-weight:600;color:").append(color).append(";word-break:break-all;").append(borde).append("\">")
                     .append(esc(f[1] == null ? "" : f[1]))
                     .append("</td></tr>");
         }
-        String motivo = t.motivo() == null ? "" : "<p style=\"margin:14px 0 0;font-size:14px;line-height:1.5;color:" + vista.color() + ";\">"
-                + esc(t.motivo())
-                + (t.estatus() == EstatusTransaccion.RECHAZADA ? " El importe se devolvió a tu cuenta." : "") + "</p>";
+        String motivo = t.motivo() == null ? "" : """
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;">
+                  <tr><td style="border-left:3px solid %s;background:%s;padding:13px 16px;font-size:13px;line-height:1.55;color:#33405a;">%s%s</td></tr>
+                </table>""".formatted(vista.color(), vista.fondo(), esc(t.motivo()),
+                t.estatus() == EstatusTransaccion.RECHAZADA ? " El importe se devolvió a tu cuenta." : "");
         String leyenda = t.leyenda() == null ? "" : """
-                <div style="margin-top:22px;background:#f7f9fc;border-radius:14px;padding:16px 18px;">
-                  <div style="font-size:13px;font-weight:700;color:#0b1b33;margin-bottom:6px;">Información del producto</div>
-                  <div style="font-size:13px;line-height:1.55;color:#3b4659;white-space:pre-line;">%s</div>
-                </div>""".formatted(esc(t.leyenda()));
-        return """
-                <!DOCTYPE html>
-                <html lang="es">
-                <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%1$s</title></head>
-                <body style="margin:0;padding:0;background:#f4f6fb;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0b1b33;">
-                  <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:32px 12px;">
-                    <tr><td align="center">
-                      <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e3e8f1;">
-                        <tr>
-                          <td bgcolor="#0b1b33" style="background:#0b1b33;background-image:linear-gradient(135deg,#0b1b33,#1a3fb8);padding:26px 32px;">
-                            <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-                              <td style="width:40px;height:40px;border-radius:11px;background:#2350d8;color:#ffffff;font-weight:800;font-size:20px;text-align:center;">C</td>
-                              <td style="padding-left:12px;color:#ffffff;font-size:20px;font-weight:800;">Cobalto</td>
-                            </tr></table>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style="padding:32px;">
-                            <p style="margin:0 0 18px;font-size:15px;">Hola %2$s, este es el ticket de tu operación.</p>
-                            <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
-                              <tr><td align="center" style="background:%3$s;border-radius:16px;padding:22px 12px;">
-                                <div style="display:inline-block;width:46px;height:46px;line-height:46px;border-radius:50%%;background:%4$s;color:#ffffff;font-size:22px;font-weight:700;">%5$s</div>
-                                <div style="font-size:18px;font-weight:800;color:%4$s;margin-top:10px;">%1$s</div>
-                                <div style="font-size:30px;font-weight:800;color:#0b1b33;margin-top:4px;">%6$s</div>
-                              </td></tr>
-                            </table>
-                            %7$s
-                            <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin-top:18px;">%8$s</table>
-                            %9$s
-                            <p style="margin:22px 0 0;font-size:13px;line-height:1.55;color:#5b667d;">Si no reconoces esta operación, cambia tu contraseña y contáctanos.</p>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style="padding:18px 32px;background:#f7f9fc;border-top:1px solid #e3e8f1;font-size:12px;color:#8a93a6;text-align:center;">
-                            Este es un mensaje automático de Cobalto. No respondas a este correo.
-                          </td>
-                        </tr>
-                      </table>
-                    </td></tr>
-                  </table>
-                </body>
-                </html>
+                <p style="margin:28px 0 8px;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#6b7891;font-weight:600;">Información del producto</p>
+                <div style="border:1px solid #e3e8f1;border-radius:6px;padding:14px 16px;font-size:13px;line-height:1.6;color:#46546b;white-space:pre-line;">%s</div>
+                """.formatted(esc(t.leyenda()));
+        String cuerpo = """
+                <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#46546b;">Hola <strong style="color:#0b1b33;">%s</strong>, este es el comprobante de tu operación.</p>
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8f1;border-radius:6px;">
+                  <tr>
+                    <td style="padding:18px 20px;">
+                      <div style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#6b7891;font-weight:600;">Monto</div>
+                      <div style="font-size:30px;font-weight:700;color:#0b1b33;letter-spacing:-0.5px;margin-top:2px;">%s</div>
+                      <div style="font-size:13px;color:#6b7891;margin-top:2px;">%s · %s</div>
+                    </td>
+                    <td align="right" valign="top" style="padding:18px 20px;">
+                      <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:%s;color:%s;font-size:12px;font-weight:700;white-space:nowrap;">%s&nbsp;%s</span>
+                    </td>
+                  </tr>
+                </table>
+                %s
+                <p style="margin:28px 0 4px;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#6b7891;font-weight:600;">Detalle de la operación</p>
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%s</table>
+                %s
+                <p style="margin:26px 0 0;font-size:13px;line-height:1.55;color:#46546b;">¿No reconoces esta operación? Cambia tu contraseña de inmediato y contáctanos.</p>
                 """.formatted(
-                esc(vista.titulo()), esc(t.nombre() == null ? "" : t.nombre()),
-                vista.fondo(), vista.color(), vista.icono(), esc(importe(t.monto())),
+                esc(t.nombre() == null ? "" : t.nombre()), esc(importe(t.monto())), esc(t.servicio()), esc(t.producto()),
+                vista.fondo(), vista.color(), vista.icono(), esc(vista.titulo()),
                 motivo, filas, leyenda);
+        String fecha = t.fecha() == null ? "" : FECHA_TICKET.format(t.fecha());
+        return documento(vista.titulo(), vista.titulo() + " por " + importe(t.monto()) + " · " + t.servicio(),
+                "Comprobante de pago", fecha, cuerpo,
+                "Conserva este comprobante para cualquier aclaración. Identificador de la operación: " + t.upc() + ".");
     }
 
     /** Escapa solo los caracteres especiales de HTML; los acentos quedan tal cual (el correo va en UTF-8). */

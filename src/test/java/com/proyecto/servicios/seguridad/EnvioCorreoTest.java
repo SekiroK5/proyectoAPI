@@ -78,7 +78,8 @@ class EnvioCorreoTest {
         String texto = EnvioCorreo.texto(p, "Noé", "654321", 15);
 
         assertThat(p.asunto()).isNotBlank();
-        assertThat(html).contains("654&nbsp;321").contains("15 minutos").doesNotContain("<b>").contains("&lt;b&gt;");
+        assertThat(html.replaceAll("<[^>]+>", "").replaceAll("&nbsp;|\\s", "")).contains("654321");
+        assertThat(html).contains("15 minutos").doesNotContain("<b>").contains("&lt;b&gt;");
         assertThat(texto).contains("654321").contains("15 minutos").contains(p.explicacion());
     }
 
