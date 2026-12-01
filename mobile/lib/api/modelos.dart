@@ -149,6 +149,9 @@ class Transaccion {
   String get nombreServicio => servicio ?? 'Servicio $idServicio';
 
   String get folio => numAutorizacion != null && numAutorizacion != '-1' ? numAutorizacion! : 'Sin folio';
+
+  /// GestoPago responde -1 al rechazar: es el unico codigo de rechazo que se muestra.
+  bool get rechazoMenosUno => estatus == 'RECHAZADA' && numAutorizacion?.trim() == '-1';
 }
 
 class Pagina<T> {

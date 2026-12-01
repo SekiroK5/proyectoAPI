@@ -4,6 +4,8 @@ import { Estatus, Logo, agruparCuenta, dinero, fecha } from './Comunes'
 /** Datos de una transacción: se usa en el resultado del pago y en el detalle del historial. */
 export function DetalleTransaccion({ tx, leyenda }: Readonly<{ tx: Transaccion; leyenda?: string }>) {
   const folio = tx.numAutorizacion && tx.numAutorizacion !== '-1' && tx.numAutorizacion !== '0' ? tx.numAutorizacion : null
+  // GestoPago responde -1 al rechazar: es el único código de rechazo que se muestra
+  const rechazoMenosUno = tx.estatus === 'RECHAZADA' && tx.numAutorizacion?.trim() === '-1'
   return (
     <div className="detalle-tx">
       <div className="detalle-encabezado">
@@ -33,8 +35,17 @@ export function DetalleTransaccion({ tx, leyenda }: Readonly<{ tx: Transaccion; 
             <dd>{tx.telefono}</dd>
           </>
         )}
-        <dt>Folio de autorización</dt>
-        <dd className="mono">{folio ?? 'Sin folio'}</dd>
+        {rechazoMenosUno ? (
+          <>
+            <dt>Código de rechazo</dt>
+            <dd className="mono codigo-rechazo">-1</dd>
+          </>
+        ) : (
+          <>
+            <dt>Folio de autorización</dt>
+            <dd className="mono">{folio ?? 'Sin folio'}</dd>
+          </>
+        )}
         {tx.idTx && tx.idTx !== '-1' && (
           <>
             <dt>Id de transacción GestoPago</dt>

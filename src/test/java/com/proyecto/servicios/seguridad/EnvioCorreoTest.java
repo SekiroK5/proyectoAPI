@@ -62,8 +62,8 @@ class EnvioCorreoTest {
         verify(sender).send(captor.capture());
         MimeMessage mensaje = captor.getValue();
         assertThat(mensaje.getAllRecipients()[0]).hasToString("noe@correo.com");
-        assertThat(mensaje.getFrom()[0].toString()).contains("plataforma@gmail.com").contains("Pagora");
-        assertThat(mensaje.getSubject()).isEqualTo("Tu código para iniciar sesión en Pagora");
+        assertThat(mensaje.getFrom()[0].toString()).contains("plataforma@gmail.com").contains("Cobalto");
+        assertThat(mensaje.getSubject()).isEqualTo("Tu código para iniciar sesión en Cobalto");
         ByteArrayOutputStream contenido = new ByteArrayOutputStream();
         mensaje.writeTo(contenido);
         assertThat(contenido.toString()).contains("text/html").contains("text/plain");

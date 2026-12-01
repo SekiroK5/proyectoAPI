@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EnvioCorreoBrevoTest {
 
     @Test
-    @DisplayName("Con llave de Brevo envía por su API: remitente Pagora, destinatario, asunto, HTML y texto")
+    @DisplayName("Con llave de Brevo envía por su API: remitente Cobalto, destinatario, asunto, HTML y texto")
     @SuppressWarnings("unchecked")
     void enviaPorBrevo() {
         AtomicReference<String> llave = new AtomicReference<>();
@@ -31,9 +31,9 @@ class EnvioCorreoBrevoTest {
 
         assertThat(llave.get()).isEqualTo("llave-de-prueba");
         Map<String, Object> c = cuerpo.get();
-        assertThat((Map<String, String>) c.get("sender")).containsEntry("name", "Pagora").containsEntry("email", "pagora.app@gmail.com");
+        assertThat((Map<String, String>) c.get("sender")).containsEntry("name", "Cobalto").containsEntry("email", "pagora.app@gmail.com");
         assertThat((List<Map<String, String>>) c.get("to")).first().satisfies(d -> assertThat(d).containsEntry("email", "ana@correo.com"));
-        assertThat(c.get("subject")).isEqualTo("Tu código para iniciar sesión en Pagora");
+        assertThat(c.get("subject")).isEqualTo("Tu código para iniciar sesión en Cobalto");
         assertThat((String) c.get("htmlContent")).contains("123&nbsp;456");
         assertThat((String) c.get("textContent")).contains("123456");
     }

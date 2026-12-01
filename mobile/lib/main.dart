@@ -19,77 +19,91 @@ Future<void> main() async {
   sesion.addListener(() {
     if (!sesion.activa) seccionActual.value = Seccion.catalogo;
   });
-  runApp(PagoraApp(sesion: sesion));
+  runApp(CobaltoApp(sesion: sesion));
   await sesion.cargar();
 }
 
-class PagoraApp extends StatelessWidget {
-  const PagoraApp({super.key, required this.sesion});
+class CobaltoApp extends StatelessWidget {
+  const CobaltoApp({super.key, required this.sesion});
 
   final Sesion sesion;
 
-  /// Tema con la identidad de Pagora: verde esmeralda, acento lima y tinta oscura (igual que la web).
+  /// Tema con la identidad de Cobalto (igual que la web): azul cobalto, azul marino y superficies claras
+  /// con bordes finos.
   ThemeData _tema(Brightness brillo) {
     final claro = brillo == Brightness.light;
+    final borde = claro ? colorBorde : const Color(0xFF1D2D4A);
     final colores = ColorScheme.fromSeed(seedColor: colorPrimario, brightness: brillo).copyWith(
-      primary: claro ? colorPrimario : const Color(0xFF3FD29D),
-      onPrimary: claro ? Colors.white : const Color(0xFF06231B),
-      secondaryContainer: colorAcento,
-      onSecondaryContainer: colorTinta,
-      surface: claro ? Colors.white : const Color(0xFF0F1C19),
+      primary: claro ? colorPrimario : const Color(0xFF5B84FF),
+      onPrimary: claro ? Colors.white : const Color(0xFF06122B),
+      primaryContainer: claro ? const Color(0xFFEBF0FE) : const Color(0xFF15264A),
+      onPrimaryContainer: claro ? colorPrimarioOscuro : const Color(0xFFC9D6FF),
+      secondaryContainer: claro ? const Color(0xFFEBF0FE) : const Color(0xFF15264A),
+      onSecondaryContainer: claro ? colorPrimarioOscuro : const Color(0xFFC9D6FF),
+      surface: claro ? Colors.white : const Color(0xFF0E1A2F),
+      onSurface: claro ? colorTinta : const Color(0xFFE8EEF8),
+      onSurfaceVariant: claro ? colorTenue : const Color(0xFF98A8C3),
+      outlineVariant: borde,
     );
-    final redondeado = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    final redondeado = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
     WidgetStateProperty<T> segun<T>(T elegido, T normal) =>
         WidgetStateProperty.resolveWith((estados) => estados.contains(WidgetState.selected) ? elegido : normal);
+    OutlineInputBorder contorno(Color color, [double ancho = 1]) =>
+        OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: color, width: ancho));
     return ThemeData(
       colorScheme: colores,
-      scaffoldBackgroundColor: claro ? const Color(0xFFF3F6F4) : const Color(0xFF08110F),
+      scaffoldBackgroundColor: claro ? colorFondo : const Color(0xFF070F1E),
+      dividerColor: borde,
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: colores.surface,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: colores.onSurface),
+        shape: Border(bottom: BorderSide(color: borde)),
+        titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: colores.onSurface),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         color: colores.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: colores.outlineVariant.withValues(alpha: 0.6)),
-        ),
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: borde)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: claro ? const Color(0xFFF2F6F4) : const Color(0xFF142622),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: colores.outlineVariant.withValues(alpha: 0.6)),
-        ),
+        fillColor: colores.surface,
+        border: contorno(claro ? const Color(0xFFCBD4E3) : const Color(0xFF2B3F63)),
+        enabledBorder: contorno(claro ? const Color(0xFFCBD4E3) : const Color(0xFF2B3F63)),
+        focusedBorder: contorno(colores.primary, 1.6),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: redondeado,
-            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: redondeado,
+            textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: redondeado),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: redondeado, side: BorderSide(color: borde)),
       ),
-      chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999))),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        side: BorderSide(color: claro ? const Color(0xFFCBD4E3) : const Color(0xFF2B3F63)),
+        selectedColor: claro ? colorTinta : colores.primary,
+        secondaryLabelStyle: TextStyle(color: claro ? Colors.white : colores.onPrimary, fontWeight: FontWeight.w600),
+        checkmarkColor: claro ? Colors.white : colores.onPrimary,
+      ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colorTinta,
-        indicatorColor: colorAcento,
-        iconTheme: segun(const IconThemeData(color: colorTinta), const IconThemeData(color: colorTintaTenue)),
+        backgroundColor: colores.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: colores.primaryContainer,
+        iconTheme: segun(IconThemeData(color: colores.primary), IconThemeData(color: colores.onSurfaceVariant)),
         labelTextStyle: segun(
-          const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colorTintaTenue),
+          TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colores.primary),
+          TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: colores.onSurfaceVariant),
         ),
       ),
-      navigationRailTheme: const NavigationRailThemeData(
-        backgroundColor: colorTinta,
-        indicatorColor: colorAcento,
-        selectedIconTheme: IconThemeData(color: colorTinta),
-        unselectedIconTheme: IconThemeData(color: colorTintaTenue),
-        selectedLabelTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-        unselectedLabelTextStyle: TextStyle(color: colorTintaTenue),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: colores.surface,
+        indicatorColor: colores.primaryContainer,
+        selectedIconTheme: IconThemeData(color: colores.primary),
+        unselectedIconTheme: IconThemeData(color: colores.onSurfaceVariant),
+        selectedLabelTextStyle: TextStyle(color: colores.primary, fontWeight: FontWeight.w600),
+        unselectedLabelTextStyle: TextStyle(color: colores.onSurfaceVariant),
       ),
     );
   }

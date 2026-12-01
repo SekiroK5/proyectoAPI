@@ -47,8 +47,17 @@ public enum RechazoGestoPago {
         return status;
     }
 
-    /** Mensaje para el cliente; incluye el codigo de GestoPago como referencia para soporte. */
-    public String mensaje(String codigoGestoPago) {
-        return mensaje + " No se realizó ningún cargo. (Código GP-" + codigoGestoPago + ")";
+    /** Codigo de rechazo que se muestra al cliente: GestoPago responde NUM_AUTORIZACION -1 al rechazar. */
+    public static final String CODIGO_RECHAZO = "-1";
+
+    /**
+     * Mensaje para el cliente. El codigo interno de GestoPago (02, 55, 70...) no se muestra: solo el codigo
+     * de rechazo -1, y unicamente cuando GestoPago lo devolvio como numero de autorizacion.
+     */
+    public String mensaje(String numAutorizacion) {
+        String texto = mensaje + " No se realizó ningún cargo.";
+        return CODIGO_RECHAZO.equals(numAutorizacion == null ? null : numAutorizacion.trim())
+                ? texto + " Código de rechazo: " + CODIGO_RECHAZO + "."
+                : texto;
     }
 }

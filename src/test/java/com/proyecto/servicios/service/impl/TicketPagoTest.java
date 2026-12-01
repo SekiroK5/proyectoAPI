@@ -85,7 +85,9 @@ class TicketPagoTest {
         assertThat(t.destino()).isEqualTo("juan.perez@correo.com");
         assertThat(t.servicio()).isEqualTo("CFE");
         assertThat(t.leyenda()).isEqualTo("Conserve este ticket para aclaraciones.");
-        assertThat(t.motivo()).isNotBlank();
+        // El codigo va en su propio renglon, no en el mensaje rojo de arriba
+        assertThat(t.motivo()).isNotBlank().doesNotContain("Código", "-1", "70", "GP-");
+        assertThat(t.codigoRechazo()).isEqualTo("-1");
         assertThat(t.pin()).isNull();
         assertThat(t.folio()).isNull();
         assertThat(t.telefono()).isNull();

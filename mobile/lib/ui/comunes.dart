@@ -156,7 +156,7 @@ class DetalleTransaccion extends StatelessWidget {
       ('Fecha', fecha(tx.fecha)),
       if (tx.referencia != null) ('Referencia', tx.referencia!),
       if (tx.referencia == null && tx.telefono != null && !tx.telefono!.contains('1111111111')) ('Teléfono', tx.telefono!),
-      ('Folio de autorización', tx.folio),
+      if (tx.rechazoMenosUno) ('Código de rechazo', '-1') else ('Folio de autorización', tx.folio),
       if (tx.idTx != null) ('Id de transacción GestoPago', tx.idTx!),
       ('Identificador (UPC)', tx.upc),
       if (tx.pin != null) ('PIN / folio de canje', tx.pin!),
@@ -200,17 +200,22 @@ class DetalleTransaccion extends StatelessWidget {
 }
 
 /// Nombre de la aplicacion (igual que en la web).
-const nombreApp = 'Pagora';
+const nombreApp = 'Cobalto';
 
-/// Colores de la marca Pagora (iguales a los de la web).
-const colorPrimario = Color(0xFF0A7A5A);
-const colorAcento = Color(0xFFC6F24E);
-const colorTinta = Color(0xFF0C1D1B);
-const colorTintaTenue = Color(0xFF9DB5AD);
+/// Colores de la marca Cobalto (iguales a los de la web).
+const colorPrimario = Color(0xFF2350D8);
+const colorPrimarioOscuro = Color(0xFF1A3FB8);
+const colorAcento = Color(0xFF7DD3FC);
+const colorTinta = Color(0xFF0B1B33);
+const colorTintaTenue = Color(0xFF9FB0CC);
+const colorFondo = Color(0xFFF4F6FB);
+const colorBorde = Color(0xFFE3E8F1);
+const colorTenue = Color(0xFF5A6A85);
 
-/// Isotipo de Pagora: una "P" abierta con un punto que representa el pago completado.
+/// Isotipo de Cobalto: cuadrado redondeado azul cobalto con una "C" abierta y un punto celeste
+/// que representa el pago completado.
 class Isotipo extends StatelessWidget {
-  const Isotipo({super.key, this.tamanio = 44});
+  const Isotipo({super.key, this.tamanio = 40});
 
   final double tamanio;
 
@@ -222,21 +227,21 @@ class _PintorIsotipo extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 40);
-    canvas.drawRRect(RRect.fromLTRBR(0, 0, 40, 40, const Radius.circular(12)), Paint()..color = colorAcento);
+    final fondo = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF3466F6), colorPrimarioOscuro],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(const Rect.fromLTWH(0, 0, 40, 40));
+    canvas.drawRRect(RRect.fromLTRBR(0, 0, 40, 40, const Radius.circular(11)), fondo);
     final trazo = Paint()
-      ..color = colorTinta
+      ..color = Colors.white
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final p = Path()
-      ..moveTo(13.5, 30)
-      ..lineTo(13.5, 10.5)
-      ..lineTo(22, 10.5)
-      ..arcToPoint(const Offset(22, 24.5), radius: const Radius.circular(7))
-      ..lineTo(17.5, 24.5);
-    canvas.drawPath(p, trazo);
-    canvas.drawCircle(const Offset(28.5, 29), 2.7, Paint()..color = colorTinta);
+      ..strokeWidth = 4.4
+      ..strokeCap = StrokeCap.round;
+    // "C" abierta: arco de 9.3 de radio centrado en (20, 20) que deja libre el lado derecho
+    canvas.drawArc(Rect.fromCircle(center: const Offset(20, 20), radius: 9.3), -0.785, -4.712, false, trazo);
+    canvas.drawCircle(const Offset(28.6, 20), 2.7, Paint()..color = colorAcento);
   }
 
   @override
@@ -257,20 +262,20 @@ class EncabezadoMarca extends StatelessWidget {
             const Isotipo(),
             const SizedBox(width: 10),
             Text(nombreApp,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.6)),
           ],
         ),
         const SizedBox(height: 6),
-        Text('Tus servicios y recargas, pagados al momento.',
+        Text('Servicios y recargas, seguros y al instante.',
             textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }
 }
 
-/// Degradado de la marca (igual que en la web): tinta oscura a verde esmeralda.
+/// Degradado de la marca (igual que en la web): azul marino a cobalto.
 const degradadoMarca = LinearGradient(
-  colors: [Color(0xFF0C1D1B), Color(0xFF11332D), Color(0xFF0F4A3C)],
+  colors: [Color(0xFF0B1B33), Color(0xFF102A55), colorPrimarioOscuro],
   stops: [0, 0.6, 1],
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,

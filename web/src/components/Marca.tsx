@@ -1,13 +1,22 @@
 /** Nombre de la aplicación: se usa en encabezados, títulos y textos de marca. */
-export const NOMBRE_APP = 'Pagora'
+export const NOMBRE_APP = 'Cobalto'
 
-/** Isotipo de Pagora: una "P" abierta con un punto que representa el pago completado. */
+/**
+ * Isotipo de Cobalto: cuadrado redondeado azul cobalto con una "C" abierta y un punto celeste
+ * que representa el pago completado.
+ */
 export function Isotipo({ tamanio = 36 }: Readonly<{ tamanio?: number }>) {
   return (
     <svg width={tamanio} height={tamanio} viewBox="0 0 40 40" aria-hidden="true" className="isotipo">
-      <rect width="40" height="40" rx="12" fill="#C6F24E" />
-      <path d="M13.5 30V10.5h8.5a7 7 0 0 1 0 14h-4.5" fill="none" stroke="#0C1D1B" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="28.5" cy="29" r="2.7" fill="#0C1D1B" />
+      <defs>
+        <linearGradient id="isotipo-fondo" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#3466F6" />
+          <stop offset="1" stopColor="#1A3FB8" />
+        </linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="11" fill="url(#isotipo-fondo)" />
+      <path d="M26.6 13.4a9.3 9.3 0 1 0 0 13.2" fill="none" stroke="#FFFFFF" strokeWidth="4.4" strokeLinecap="round" />
+      <circle cx="28.6" cy="20" r="2.7" fill="#7DD3FC" />
     </svg>
   )
 }

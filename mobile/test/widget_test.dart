@@ -91,7 +91,7 @@ void main() {
 
   testWidgets('sin sesion muestra el inicio de sesion y valida los campos', (tester) async {
     final sesion = Sesion(Servicios(ApiCliente(baseUrl: 'http://api', cliente: MockClient((_) async => _json(500, {})))));
-    await tester.pumpWidget(PagoraApp(sesion: sesion));
+    await tester.pumpWidget(CobaltoApp(sesion: sesion));
     await tester.runAsync(sesion.cargar);
     await tester.pumpAndSettle();
 
@@ -110,7 +110,7 @@ void main() {
           : _json(500, {})),
     );
     final sesion = Sesion(Servicios(api));
-    await tester.pumpWidget(PagoraApp(sesion: sesion));
+    await tester.pumpWidget(CobaltoApp(sesion: sesion));
     await tester.runAsync(sesion.cargar);
     await tester.pumpAndSettle();
 
@@ -139,7 +139,7 @@ void main() {
           : _json(500, {})),
     );
     final sesion = Sesion(Servicios(api));
-    await tester.pumpWidget(PagoraApp(sesion: sesion));
+    await tester.pumpWidget(CobaltoApp(sesion: sesion));
     await tester.runAsync(sesion.cargar);
     await tester.pumpAndSettle();
 

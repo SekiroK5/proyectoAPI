@@ -167,6 +167,13 @@ class SendTxHandlerTest {
         return new Resultado(xml, "<RESPONSE/>", null, true);
     }
 
+    /** Rechazo real de GestoPago: el numero de autorizacion llega como -1. */
+    private static Resultado rechazo(String codigo, String texto) {
+        Resultado r = respuesta(codigo, texto);
+        r.xml().setNumAutorizacion("-1");
+        return r;
+    }
+
     /** Simula el cierre de la transaccion en RegistroTransacciones copiando el estatus y la respuesta. */
     private void registroCierraCon(EstatusTransaccion estatus) {
         lenient().when(registro.aplicar(eq(99), any())).thenAnswer(inv -> cerrar(estatus, inv.getArgument(1)));
@@ -402,13 +409,13 @@ class SendTxHandlerTest {
     @DisplayName("Código 02 (saldo del distribuidor): 503 con mensaje propio, sin exponer el texto de GestoPago")
     void rechazada_saldoDistribuidor() {
         registroCierraCon(EstatusTransaccion.RECHAZADA);
-        when(gateway.enviar(anyString())).thenReturn(respuesta("02", "Saldo insuficiente"));
+        when(gateway.enviar(anyString())).thenReturn(rechazo("02", "Saldo insuficiente"));
 
         ApiResponse<TransaccionResponse> res = ejecutar(recarga());
 
         assertThat(res.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-        assertThat(res.getMensaje()).contains("no está disponible", "No se realizó ningún cargo", "GP-02")
-                .doesNotContain("Saldo insuficiente");
+        assertThat(res.getMensaje()).contains("no está disponible", "No se realizó ningún cargo", "Código de rechazo: -1")
+                .doesNotContain("Saldo insuficiente", "GP-", "02");
         verify(registro).rechazar(eq(99), any());
     }
 
@@ -416,24 +423,24 @@ class SendTxHandlerTest {
     @DisplayName("Código 06 (duplicada en GestoPago): 409")
     void rechazada_duplicada() {
         registroCierraCon(EstatusTransaccion.RECHAZADA);
-        when(gateway.enviar(anyString())).thenReturn(respuesta("06", "Transaccion aplicada anteriormente"));
+        when(gateway.enviar(anyString())).thenReturn(rechazo("06", "Transaccion aplicada anteriormente"));
 
         ApiResponse<TransaccionResponse> res = ejecutar(recarga());
 
         assertThat(res.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(res.getMensaje()).contains("operación igual", "GP-06");
+        assertThat(res.getMensaje()).contains("operación igual", "Código de rechazo: -1").doesNotContain("GP-", "06");
     }
 
     @Test
     @DisplayName("Otro código de rechazo: 422 con mensaje genérico propio")
     void rechazada_otroCodigo() {
         registroCierraCon(EstatusTransaccion.RECHAZADA);
-        when(gateway.enviar(anyString())).thenReturn(respuesta("13", "Referencia invalida para el servicio XYZ"));
+        when(gateway.enviar(anyString())).thenReturn(rechazo("13", "Referencia invalida para el servicio XYZ"));
 
         ApiResponse<TransaccionResponse> res = ejecutar(recarga());
 
         assertThat(res.getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(res.getMensaje()).contains("GP-13").doesNotContain("XYZ");
+        assertThat(res.getMensaje()).contains("Código de rechazo: -1").doesNotContain("XYZ", "GP-", "13");
     }
 
     @Test
@@ -475,13 +482,13 @@ class SendTxHandlerTest {
     @DisplayName("Código 03 (carrier sin respuesta): 503 inmediato con saldo devuelto, sin quedar por confirmar")
     void rechazada_carrierNoDisponible() {
         registroCierraCon(EstatusTransaccion.RECHAZADA);
-        when(gateway.enviar(anyString())).thenReturn(respuesta("03", "Por el momento el carrier no responde"));
+        when(gateway.enviar(anyString())).thenReturn(rechazo("03", "Por el momento el carrier no responde"));
 
         ApiResponse<TransaccionResponse> res = ejecutar(recarga());
 
         assertThat(res.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-        assertThat(res.getMensaje()).contains("no está respondiendo", "No se realizó ningún cargo", "GP-03")
-                .doesNotContain("carrier");
+        assertThat(res.getMensaje()).contains("no está respondiendo", "No se realizó ningún cargo", "Código de rechazo: -1")
+                .doesNotContain("carrier", "GP-", "03");
         verify(registro).rechazar(eq(99), any());
         verify(registro, never()).marcarPorConfirmar(any(), any());
     }

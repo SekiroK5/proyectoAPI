@@ -37,7 +37,7 @@ public class TicketPago {
     /** Datos del ticket ya listos para el correo (sin relaciones perezosas de JPA). */
     public record Ticket(String destino, String nombre, EstatusTransaccion estatus, String servicio, String producto,
                          BigDecimal monto, LocalDateTime fecha, String upc, String folio, String idTx, String referencia,
-                         String telefono, String pin, String cuenta, String motivo, String leyenda) {
+                         String telefono, String pin, String cuenta, String codigoRechazo, String motivo, String leyenda) {
     }
 
     private final EnvioCorreo envioCorreo;
@@ -98,6 +98,7 @@ public class TicketPago {
                 telefono,
                 tx.getEstatus() == EstatusTransaccion.APLICADA ? tx.getPin() : null,
                 tx.getCuenta().getNumeroCuenta(),
+                codigoRechazo(tx),
                 motivo(tx),
                 producto.map(ProductoDto::getLegend).map(String::trim).filter(l -> !l.isEmpty()).orElse(null));
     }
@@ -117,10 +118,21 @@ public class TicketPago {
         return switch (tx.getEstatus()) {
             case RECHAZADA -> tx.getCodigoRespuesta() == null
                     ? MOTIVO_SIN_CONEXION
-                    : RechazoGestoPago.de(tx.getCodigoRespuesta()).mensaje(tx.getCodigoRespuesta());
+                    : RechazoGestoPago.de(tx.getCodigoRespuesta()).mensaje(null);
             case PENDIENTE_CONFIRMACION, PENDIENTE -> MOTIVO_EN_PROCESO;
             default -> null;
         };
+    }
+
+    /**
+     * Codigo de rechazo del ticket: solo -1 (el numero de autorizacion que GestoPago responde al rechazar). En el
+     * correo va como renglon debajo de la cuenta de cargo, no en el mensaje de arriba.
+     */
+    static String codigoRechazo(Transaccion tx) {
+        String autorizacion = tx.getNumAutorizacion() == null ? null : tx.getNumAutorizacion().trim();
+        return tx.getEstatus() == EstatusTransaccion.RECHAZADA && RechazoGestoPago.CODIGO_RECHAZO.equals(autorizacion)
+                ? RechazoGestoPago.CODIGO_RECHAZO
+                : null;
     }
 
     /** GestoPago usa "-1" y "0" cuando no hay folio. */

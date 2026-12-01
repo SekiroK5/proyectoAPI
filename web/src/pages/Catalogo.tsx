@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { mensajeDeError } from '../api/cliente'
 import { catalogo } from '../api/servicios'
 import type { Producto } from '../api/tipos'
+import { Carrusel } from '../components/Carrusel'
 import { Aviso, Logo, Vacio, dinero } from '../components/Comunes'
 import { Icono } from '../components/Iconos'
 import { useSesion } from '../sesion/Sesion'
@@ -75,28 +76,29 @@ export function Catalogo() {
   return (
     <section>
       <div className="hero">
-        <div>
+        <div className="hero-principal">
           <span className="saludo">Hola, {sesion?.nombreUsuario}</span>
           <h1>¿Qué vas a pagar hoy?</h1>
+          <label className="entrada buscador">
+            <span className="oculto-visual">Buscar</span>
+            <Icono nombre="buscar" tamanio={18} />
+            <input
+              type="search"
+              placeholder="Busca CFE, Telcel, Netflix, agua…"
+              value={busqueda}
+              onChange={(e) => setBusqueda(limpiarBusqueda(e.target.value))}
+              maxLength={60}
+            />
+          </label>
+          <div className="hero-cifras">
+            {productos
+              ? <span><strong>{visibles.length.toLocaleString('es-MX')}</strong> de {productos.length.toLocaleString('es-MX')} productos</span>
+              : <span>Cargando productos…</span>}
+            <span><Icono nombre="rayo" tamanio={16} /> Pago al instante</span>
+            <span><Icono nombre="escudo" tamanio={16} /> Doble verificación</span>
+          </div>
         </div>
-        <label className="entrada buscador">
-          <span className="oculto-visual">Buscar</span>
-          <Icono nombre="buscar" tamanio={18} />
-          <input
-            type="search"
-            placeholder="Busca CFE, Telcel, Netflix, agua…"
-            value={busqueda}
-            onChange={(e) => setBusqueda(limpiarBusqueda(e.target.value))}
-            maxLength={60}
-          />
-        </label>
-        <div className="hero-cifras">
-          {productos
-            ? <span><strong>{visibles.length.toLocaleString('es-MX')}</strong> de {productos.length.toLocaleString('es-MX')} productos</span>
-            : <span>Cargando productos…</span>}
-          <span><Icono nombre="rayo" tamanio={16} /> Pago al instante</span>
-          <span><Icono nombre="escudo" tamanio={16} /> Doble verificación</span>
-        </div>
+        <Carrusel />
       </div>
 
       <div className="filtros">
@@ -140,13 +142,13 @@ export function Catalogo() {
       )}
 
       {productos?.length === 0 && (
-        <Vacio icono="tienda" titulo="Catálogo sin productos">
+        <Vacio icono="tienda" titulo="Catálogo sin productos" ilustracion="/ilustraciones/internet.svg">
           La API todavía no tiene el catálogo de GestoPago. Se actualiza una vez al día.
         </Vacio>
       )}
 
       {!!productos?.length && visibles.length === 0 && (
-        <Vacio icono="buscar" titulo="Sin resultados"
+        <Vacio icono="buscar" titulo="Sin resultados" ilustracion="/ilustraciones/regalos.svg"
           accion={<button type="button" className="boton secundario" onClick={() => { setBusqueda(''); setCategoria(''); setTipo('TODOS') }}>Limpiar filtros</button>}>
           No encontramos productos con esos filtros.
         </Vacio>

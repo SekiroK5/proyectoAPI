@@ -1,11 +1,11 @@
 {
-    "name": "Pagora",
-    "short_name": "Pagora",
+    "name": "Cobalto",
+    "short_name": "Cobalto",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Pagora: paga servicios y recargas al momento.",
+    "background_color": "#0B1B33",
+    "theme_color": "#2350D8",
+    "description": "Cobalto: paga servicios y recargas al momento, con seguridad.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

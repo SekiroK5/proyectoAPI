@@ -229,7 +229,7 @@ public class SendTxHandler implements Handler<SendTxComando, TransaccionResponse
         // El texto original de GestoPago queda en la bitacora; al cliente se le responde con un mensaje propio
         RechazoGestoPago rechazo = RechazoGestoPago.de(rechazada.getCodigoRespuesta());
         log.info("Transaccion ID={} rechazada por GestoPago codigo={}", rechazada.getId(), rechazada.getCodigoRespuesta());
-        return ApiResponse.error(rechazo.status(), rechazo.mensaje(rechazada.getCodigoRespuesta()));
+        return ApiResponse.error(rechazo.status(), rechazo.mensaje(rechazada.getNumAutorizacion()));
     }
 
     /**

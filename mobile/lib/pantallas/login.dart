@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../api/modelos.dart';
+import '../ui/carrusel.dart';
 import '../ui/comunes.dart';
 import '../ui/dependencias.dart';
 import 'registro.dart';
@@ -246,6 +247,15 @@ class _PantallaLoginState extends State<PantallaLogin> {
                       ),
                     ),
                   ),
+                  // Ilustraciones de lo que se puede pagar (igual que el panel de la web)
+                  if (_paso == null) ...[
+                    const SizedBox(height: 20),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(gradient: degradadoMarca, borderRadius: BorderRadius.circular(16)),
+                      child: const CarruselIlustraciones(oscuro: true, altoImagen: 140),
+                    ),
+                  ],
                 ],
               ),
             ),

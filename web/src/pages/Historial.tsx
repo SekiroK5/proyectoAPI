@@ -82,7 +82,7 @@ export function Historial() {
       {error && <Aviso tipo="error">{error}</Aviso>}
       {!error && !datos && !rangoInvalido && <Cargando texto="Cargando historial…" />}
       {datos?.contenido.length === 0 && (
-        <Vacio icono="recibo" titulo={estatus ? 'Sin pagos con ese estatus' : 'Aún no tiene pagos'}
+        <Vacio icono="recibo" ilustracion="/ilustraciones/recargas.svg" titulo={estatus ? 'Sin pagos con ese estatus' : 'Aún no tiene pagos'}
           accion={<Link className="boton" to="/catalogo">Ir al catálogo</Link>}>
           {estatus ? 'Pruebe con otro filtro.' : 'Cuando haga una recarga o pague un servicio aparecerá aquí.'}
         </Vacio>

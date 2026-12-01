@@ -15,7 +15,7 @@ class TicketCorreoTest {
     private static TicketPago.Ticket ticket(EstatusTransaccion estatus, String leyenda) {
         return new TicketPago.Ticket("a@b.com", "Ana", estatus, "CFE", "Luz", new BigDecimal("99.50"),
                 LocalDateTime.of(2026, 11, 27, 9, 5), "UPC1", null, null, "123", null, null,
-                "1234567890123456", "GestoPago rechazó el pago.", leyenda);
+                "1234567890123456", estatus == EstatusTransaccion.RECHAZADA ? "-1" : null, "GestoPago rechazó el pago.", leyenda);
     }
 
     @Test
@@ -28,6 +28,7 @@ class TicketCorreoTest {
         assertThat(html).contains("Pago rechazado").contains("Información del producto")
                 .contains("Válido &lt;b&gt;30 días&lt;/b&gt;").contains("•••• 3456")
                 .contains("El importe se devolvió a tu cuenta.").doesNotContain("1234567890123456");
+        assertThat(html.indexOf("Código de rechazo")).isGreaterThan(html.indexOf("Cuenta de cargo"));
     }
 
     @Test
@@ -36,7 +37,9 @@ class TicketCorreoTest {
         TicketPago.Ticket t = ticket(EstatusTransaccion.RECHAZADA, "Conserve su ticket.");
 
         assertThat(EnvioCorreo.textoTicket(t, EnvioCorreo.VistaTicket.de(t.estatus())))
-                .contains("Pago rechazado").contains("Conserve su ticket.").contains("Referencia: 123");
+                .contains("Pago rechazado").contains("Conserve su ticket.").contains("Referencia: 123")
+                // El codigo de rechazo va justo debajo de la cuenta de cargo
+                .contains("Cuenta de cargo: •••• 3456\nCódigo de rechazo: -1\n");
         assertThat(EnvioCorreo.VistaTicket.de(EstatusTransaccion.APLICADA).asunto()).contains("exitoso");
         assertThat(EnvioCorreo.VistaTicket.de(EstatusTransaccion.PENDIENTE_CONFIRMACION).asunto()).contains("en proceso");
     }

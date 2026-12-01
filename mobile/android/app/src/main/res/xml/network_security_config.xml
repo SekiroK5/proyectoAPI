@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Seguridad de red de Pagora:
+  Seguridad de red de Cobalto:
   - Por defecto solo se permite HTTPS (la API en la nube).
   - Excepcion: la API local para pruebas en el emulador (10.0.2.2 = localhost de la PC) y en la propia PC.
 -->

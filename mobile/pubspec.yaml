@@ -1,5 +1,5 @@
 name: gestopago_movil
-description: "App movil de la plataforma de pagos GestoPago (consume la API Spring)."
+description: "Cobalto: app movil de pagos de servicios y recargas (consume la API Spring)."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -40,6 +40,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   qr_flutter: ^4.1.0
   intl: ^0.20.3
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
@@ -62,6 +63,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Ilustraciones propias del carrusel (las mismas que la web: web/public/ilustraciones)
+  assets:
+    - assets/ilustraciones/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

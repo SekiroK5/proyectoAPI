@@ -76,10 +76,14 @@ export function Cargando({ texto = 'Cargando…' }: Readonly<{ texto?: string }>
 }
 
 /** Estado vacío con ícono, título, texto y una acción opcional. */
-export function Vacio({ icono, titulo, children, accion }: Readonly<{ icono: NombreIcono; titulo: string; children?: ReactNode; accion?: ReactNode }>) {
+export function Vacio({ icono, titulo, children, accion, ilustracion }: Readonly<{
+  icono: NombreIcono; titulo: string; children?: ReactNode; accion?: ReactNode; ilustracion?: string
+}>) {
   return (
     <div className="vacio">
-      <span className="vacio-icono"><Icono nombre={icono} tamanio={30} /></span>
+      {ilustracion
+        ? <img className="vacio-ilustracion" src={ilustracion} alt="" width={400} height={300} />
+        : <span className="vacio-icono"><Icono nombre={icono} tamanio={30} /></span>}
       <h2>{titulo}</h2>
       {children && <p>{children}</p>}
       {accion}
