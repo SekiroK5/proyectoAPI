@@ -4,7 +4,7 @@ import { mensajeDeError } from '../api/cliente'
 import { pagos } from '../api/servicios'
 import type { EstatusTransaccion, Pagina, Transaccion } from '../api/tipos'
 import { Aviso, Cargando, Estatus, Logo, Vacio, dinero, fecha } from '../components/Comunes'
-import { DetalleTransaccion } from '../components/DetalleTransaccion'
+import { Comprobante } from '../components/Comprobante'
 import { Icono } from '../components/Iconos'
 
 const TAMANIO = 10
@@ -147,8 +147,9 @@ export function DetalleHistorial() {
       {error && <Aviso tipo="error">{error}</Aviso>}
       {!error && !tx && <Cargando />}
       {tx && (
+        // El comprobante completo, igual al ticket del correo y descargable
         <div className="tarjeta">
-          <DetalleTransaccion tx={tx} />
+          <Comprobante tx={tx} />
         </div>
       )}
     </section>

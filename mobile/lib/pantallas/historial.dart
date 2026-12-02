@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/modelos.dart';
+import '../ui/comprobante.dart';
 import '../ui/comunes.dart';
 import '../ui/dependencias.dart';
 
@@ -211,7 +212,8 @@ class _PantallaDetalleState extends State<PantallaDetalle> {
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: ListView(
                         padding: const EdgeInsets.all(16),
-                        children: [Card(child: Padding(padding: const EdgeInsets.all(16), child: DetalleTransaccion(tx: _tx!)))],
+                        // El comprobante completo, igual al ticket del correo y descargable
+                        children: [ComprobantePago(tx: _tx!)],
                       ),
                     ),
                   ),
