@@ -213,9 +213,10 @@ public class SendTxHandler implements Handler<SendTxComando, TransaccionResponse
 
     private ApiResponse<TransaccionResponse> responder(Transaccion tx, Resultado resultado, ProductoDto producto) {
         if (!resultado.enviada()) {
-            registro.rechazar(tx.getId(), resultado);
+            Transaccion noEnviada = registro.rechazar(tx.getId(), resultado);
             return ApiResponse.error(HttpStatus.SERVICE_UNAVAILABLE,
-                    "No fue posible conectar con GestoPago; no se realizó ningún cargo. Intente más tarde.");
+                    "No fue posible conectar con GestoPago; no se realizó ningún cargo. Intente más tarde.",
+                    conProducto(TransaccionMapper.aResponse(noEnviada), producto));
         }
         if (!resultado.tieneRespuesta() || CODIGO_TIMEOUT.equals(resultado.codigo())) {
             Transaccion porConfirmar = registro.marcarPorConfirmar(tx.getId(), resultado);
@@ -229,7 +230,9 @@ public class SendTxHandler implements Handler<SendTxComando, TransaccionResponse
         // El texto original de GestoPago queda en la bitacora; al cliente se le responde con un mensaje propio
         RechazoGestoPago rechazo = RechazoGestoPago.de(rechazada.getCodigoRespuesta());
         log.info("Transaccion ID={} rechazada por GestoPago codigo={}", rechazada.getId(), rechazada.getCodigoRespuesta());
-        return ApiResponse.error(rechazo.status(), rechazo.mensaje(rechazada.getNumAutorizacion()));
+        // Con los datos de la transaccion la app muestra el ticket del rechazo en la misma pantalla
+        return ApiResponse.error(rechazo.status(), rechazo.mensaje(rechazada.getNumAutorizacion()),
+                conProducto(TransaccionMapper.aResponse(rechazada), producto));
     }
 
     /**

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api/api_cliente.dart';
 import '../api/modelos.dart';
+import '../ui/comprobante.dart';
 import '../ui/comunes.dart';
 import '../ui/dependencias.dart';
 import '../ui/navegacion.dart';
@@ -151,6 +152,9 @@ class _PantallaPagoState extends State<PantallaPago> {
         } else {
           _tipoResultado = _TipoResultado.rechazo;
           _mensajeResultado = e.mensaje;
+          // Si GestoPago lo rechazo, la API manda la transaccion: se muestra su ticket aqui mismo
+          final datos = e.datos;
+          _tx = datos is Map<String, dynamic> && datos['upc'] != null ? Transaccion.fromJson(datos) : null;
           _paso = _Paso.resultado;
         }
       });
@@ -376,13 +380,8 @@ class _PantallaPagoState extends State<PantallaPago> {
           textAlign: TextAlign.center,
           style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-        if (_tx != null) ...[const SizedBox(height: 16), DetalleTransaccion(tx: _tx!)],
-        if (_tx?.pin != null && p.legend != null) ...[
-          const SizedBox(height: 12),
-          Text('Instrucciones de canje', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 4),
-          Text(p.legend!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        ],
+        // El mismo comprobante que llega por correo: motivo, codigo de rechazo y leyenda del producto
+        if (_tx != null) ...[const SizedBox(height: 16), ComprobantePago(tx: _tx!)],
         const SizedBox(height: 16),
         if (_tipoResultado == _TipoResultado.rechazo) ...[
           if (RegExp('saldo insuficiente', caseSensitive: false).hasMatch(_mensajeResultado)) ...[

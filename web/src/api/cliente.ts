@@ -11,10 +11,13 @@ export class ApiError extends Error {
   readonly status: number
   /** true si la sesión ya no es válida (token vencido, revocado o ausente). */
   readonly sesionVencida: boolean
+  /** Datos que la API manda junto con el error (p. ej. el ticket de un pago rechazado). */
+  readonly datos?: unknown
 
-  constructor(status: number, mensaje: string) {
+  constructor(status: number, mensaje: string, datos?: unknown) {
     super(mensaje)
     this.status = status
+    this.datos = datos
     this.sesionVencida = status === 401 && mensaje.startsWith(SESION_REQUERIDA)
   }
 }
@@ -102,7 +105,7 @@ export async function llamar<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE', rut
   }
 
   if (!respuesta.ok) {
-    const error = new ApiError(respuesta.status, json?.mensaje ?? `Error ${respuesta.status} del servidor.`)
+    const error = new ApiError(respuesta.status, json?.mensaje ?? `Error ${respuesta.status} del servidor.`, json?.datos ?? undefined)
     if (error.sesionVencida) {
       // Token de acceso vencido: se renueva una vez y se repite la petición
       if (!reintento && (await renovarSesion())) {

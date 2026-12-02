@@ -1,5 +1,6 @@
 import { llamar } from './cliente'
 import type {
+  Comprobante,
   AltaCliente,
   CatalogosPersonales,
   CodigoPostalInfo,
@@ -65,6 +66,8 @@ export const pagos = {
   historial: (pagina: number, tamanio: number, estatus?: EstatusTransaccion, desde?: string, hasta?: string) =>
     llamar<Pagina<Transaccion>>('POST', '/api/v1/transaccion/historial', { pagina, tamanio, estatus, desde, hasta }),
   detalle: (id: number) => llamar<Transaccion>('POST', '/api/v1/transaccion/detalle', { id }),
+  /** Comprobante igual al ticket del correo (datos y HTML) para mostrarlo y descargarlo. */
+  comprobante: (id: number) => llamar<Comprobante>('POST', '/api/v1/transaccion/comprobante', { id }),
 }
 
 export const cuentas = {

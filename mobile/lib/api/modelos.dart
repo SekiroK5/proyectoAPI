@@ -228,3 +228,38 @@ class CatalogosPersonales {
         for (final o in (lista as List? ?? const [])) ((o as Map<String, dynamic>)['valor'] as String, o['texto'] as String),
       ];
 }
+
+/// Comprobante de un pago: el mismo ticket que se manda por correo (POST /api/v1/transaccion/comprobante).
+class Comprobante {
+  Comprobante.fromJson(Map<String, dynamic> j)
+      : titulo = _texto(j['titulo']) ?? '',
+        estatus = _texto(j['estatus']) ?? '',
+        importe = _texto(j['importe']) ?? '',
+        servicio = _texto(j['servicio']) ?? '',
+        producto = _texto(j['producto']) ?? '',
+        fecha = _texto(j['fecha']) ?? '',
+        motivo = _texto(j['motivo']),
+        importeDevuelto = j['importeDevuelto'] == true,
+        filas = [
+          for (final f in (j['filas'] as List? ?? const []))
+            ((f as Map<String, dynamic>)['etiqueta'] as String, (f['valor'] ?? '').toString()),
+        ],
+        leyenda = _texto(j['leyenda']),
+        upc = _texto(j['upc']) ?? '',
+        html = _texto(j['html']) ?? '',
+        nombreArchivo = _texto(j['nombreArchivo']) ?? 'comprobante.html';
+
+  final String titulo;
+  final String estatus;
+  final String importe;
+  final String servicio;
+  final String producto;
+  final String fecha;
+  final String? motivo;
+  final bool importeDevuelto;
+  final List<(String, String)> filas;
+  final String? leyenda;
+  final String upc;
+  final String html;
+  final String nombreArchivo;
+}

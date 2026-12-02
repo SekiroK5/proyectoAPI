@@ -189,6 +189,21 @@ class ClienteServiceImplTest {
     }
 
     @Test
+    @DisplayName("Sin ingreso exacto guarda el tope del rango elegido (límite mensual de depósitos)")
+    void registrar_ingresoDesdeElRango() {
+        ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
+        when(clienteRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
+        when(cuentaRepository.save(any(Cuenta.class))).thenAnswer(inv -> inv.getArgument(0));
+        ClienteCreateRequest req = altaValida();
+        req.setIngresoMensual(null);
+        req.setRangoIngreso(new BigDecimal("30000.00"));
+
+        clienteService.registrar(req);
+
+        assertThat(captor.getValue().getIngresoMensual()).isEqualByComparingTo("30000.00");
+    }
+
+    @Test
     @DisplayName("Reintenta el número de cuenta si el generado ya existe")
     void registrar_numeroCuentaRepetido_reintenta() {
         when(cuentaRepository.existsByNumeroCuenta(anyString())).thenReturn(true, false);

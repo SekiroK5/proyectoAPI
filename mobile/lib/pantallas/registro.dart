@@ -154,15 +154,14 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
   final _form = GlobalKey<FormState>();
   final _c = <String, TextEditingController>{};
   CatalogosPersonales _personales = CatalogosPersonales.base;
-  List<(String, String)>? _paises;
   List<String> _estados = const [];
-  List<String> _ciudades = const [];
   List<String> _lugaresCp = const [];
   String? _avisoCp;
 
   /// Municipio que dio el codigo postal (catalogo SEPOMEX): estado y municipio se llenan solos.
   String? _municipioDelCp;
-  bool _cambiarUbicacion = false;
+  /// El codigo postal no existe en el catalogo de Mexico: no se puede continuar.
+  bool _cpNoEncontrado = false;
   bool _coloniaOtra = false;
   String? _rangoIngreso;
   Timer? _esperaCp;
@@ -171,8 +170,8 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
   String _estadoCivil = 'SOLTERO';
   String _nacionalidad = 'Mexicana';
   String? _ocupacion;
-  String _paisCodigo = 'MX';
-  String _paisNombre = 'México';
+  /// El domicilio siempre es en Mexico (el pais no se elige).
+  static const _paisCodigo = 'MX';
   DateTime? _nacimiento;
   bool _fechaTocada = false;
   String? _error;
@@ -330,35 +329,16 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
     } catch (_) {
       // Se quedan los catalogos de respaldo
     }
-    try {
-      final paises = await servicios.paises();
-      if (mounted) setState(() => _paises = paises);
-    } catch (_) {
-      // Sin catalogo de paises: el pais se queda en Mexico
-    }
     await _cargarEstados();
   }
 
   Future<void> _cargarEstados() async {
-    setState(() {
-      _estados = const [];
-      _ciudades = const [];
-    });
+    setState(() => _estados = const []);
     try {
       final estados = await Dependencias.of(context).servicios.estados(_paisCodigo);
       if (mounted) setState(() => _estados = estados);
     } catch (_) {
       // El estado se escribe a mano
-    }
-  }
-
-  Future<void> _cargarCiudades(String estado) async {
-    setState(() => _ciudades = const []);
-    try {
-      final ciudades = await Dependencias.of(context).servicios.ciudades(_paisCodigo, estado);
-      if (mounted) setState(() => _ciudades = ciudades);
-    } catch (_) {
-      // La ciudad se escribe a mano
     }
   }
 
@@ -371,6 +351,7 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
           _lugaresCp = const [];
           _avisoCp = null;
           _municipioDelCp = null;
+          _cpNoEncontrado = false;
         });
       }
       return;
@@ -382,7 +363,7 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
         setState(() {
           _lugaresCp = lugares;
           _municipioDelCp = municipio;
-          _cambiarUbicacion = false;
+          _cpNoEncontrado = false;
           _coloniaOtra = false;
           _avisoCp = _mexico && lugares.length > 1
               ? 'Este código postal tiene ${lugares.length} colonias: elija la suya.'
@@ -405,13 +386,14 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
       } on ApiException catch (e) {
         if (mounted) {
           setState(
-            () => _avisoCp = e.status == 404
-                ? 'No encontramos ese código postal; escriba la dirección a mano.'
-                : e.mensaje,
+            () {
+              _cpNoEncontrado = e.status == 404;
+              _avisoCp = _cpNoEncontrado ? null : e.mensaje;
+            },
           );
         }
       } catch (_) {
-        // Sin conexion: se escribe a mano
+        // Sin conexion: se reintenta al volver a escribir el codigo postal
       }
     });
   }
@@ -462,7 +444,6 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
       if (_v('telefonoAlt').isNotEmpty) 'telefonoAlternativo': _v('telefonoAlt'),
       'ocupacion': _ocupacion == 'Otra' ? _v('ocupacionOtra') : _ocupacion,
       'empresa': _v('empresa'),
-      'ingresoMensual': double.parse(_v('ingreso')),
       'rangoIngreso': double.parse(_rangoIngreso!),
       'domicilio': {
         'calle': _v('calle'),
@@ -472,7 +453,7 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
         'municipio': _v('municipio'),
         'estado': _v('estado'),
         'codigoPostal': _v('cp').toUpperCase(),
-        'pais': _paisNombre,
+        'pais': 'México',
       },
     };
     try {
@@ -683,42 +664,12 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
     );
   }
 
-  /// Boton para elegir de una lista larga con buscador (pais, estado, ciudad, colonia).
-  Widget _botonLista(String titulo, List<String> opciones, ValueChanged<String> alElegir) => IconButton(
-    tooltip: 'Elegir de la lista',
-    icon: const Icon(Icons.list_alt),
-    onPressed: opciones.isEmpty
-        ? null
-        : () async {
-            final elegido = await _elegirDeLista(titulo, opciones);
-            if (elegido != null) setState(() => alElegir(elegido));
-          },
-  );
-
   Future<String?> _elegirDeLista(String titulo, List<String> opciones) => showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (context) => _ListaConBuscador(titulo: titulo, opciones: opciones),
   );
-
-  Future<void> _elegirPais() async {
-    final paises = _paises;
-    if (paises == null) return;
-    final nombre = await _elegirDeLista('País', [for (final p in paises) p.$2]);
-    if (nombre == null) return;
-    final codigo = paises.firstWhere((p) => p.$2 == nombre).$1;
-    setState(() {
-      _paisCodigo = codigo;
-      _paisNombre = nombre;
-      _lugaresCp = const [];
-      _avisoCp = null;
-      for (final c in ['cp', 'estado', 'municipio', 'colonia']) {
-        _ctl(c).clear();
-      }
-    });
-    await _cargarEstados();
-  }
 
   Widget _seccion(String titulo, List<Widget> campos) => Padding(
     padding: const EdgeInsets.only(bottom: 20),
@@ -937,32 +888,35 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
                   ),
                 ]),
                 _seccion('Domicilio', [
+                  // El domicilio es en Mexico: el pais no se elige ni se edita
                   SizedBox(
                     width: _ancho,
-                    child: InputDecorator(
+                    child: const InputDecorator(
+                      key: Key('campo-pais'),
                       decoration: InputDecoration(
                         labelText: 'País',
-                        suffixIcon: _paises == null ? null : const Icon(Icons.arrow_drop_down),
+                        enabled: false,
+                        helperText: 'Su domicilio debe estar en México.',
+                        suffixIcon: Icon(Icons.lock_outline, size: 18),
                       ),
-                      child: InkWell(
-                        key: const Key('campo-pais'),
-                        onTap: _paises == null ? null : _elegirPais,
-                        child: Text(_paisNombre),
-                      ),
+                      child: Text('México'),
                     ),
                   ),
                   _campo(
                     'cp',
                     'Código postal',
-                    (v) => ReglasRegistro.codigoPostal(v.trim(), mexico: _mexico),
-                    max: _mexico ? 5 : 10,
-                    teclado: _mexico ? TextInputType.number : TextInputType.text,
-                    formato: _mexico ? digitos : [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 -]'))],
-                    ayuda: _mexico
-                        ? '5 dígitos: llenamos el estado y las colonias.'
-                        : 'Lo usamos para sugerir su ciudad.',
+                    (v) {
+                      final formato = ReglasRegistro.codigoPostal(v.trim(), mexico: true);
+                      if (formato != null) return formato;
+                      if (_cpNoEncontrado) return 'No encontramos ese código postal en México; revíselo.';
+                      return _municipioDelCp == null ? 'Espere: estamos buscando su código postal.' : null;
+                    },
+                    max: 5,
+                    teclado: TextInputType.number,
+                    formato: digitos,
+                    ayuda: '5 dígitos: llenamos el estado, el municipio y las colonias.',
                   ),
-                  if (_municipioDelCp != null && !_cambiarUbicacion)
+                  if (_municipioDelCp != null)
                     SizedBox(
                       width: _anchoCompleto,
                       child: Container(
@@ -994,38 +948,19 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
                                 ],
                               ),
                             ),
-                            TextButton(
-                              onPressed: () => setState(() => _cambiarUbicacion = true),
-                              child: const Text('Cambiar'),
-                            ),
                           ],
                         ),
                       ),
                     ),
-                  if (_municipioDelCp == null || _cambiarUbicacion)
-                    _campo(
-                      'estado',
-                      _mexico ? 'Estado' : 'Estado o provincia',
-                      ReglasRegistro.obligatorio(),
-                      max: 100,
-                      sufijo: _botonLista('Estado', _estados, (v) {
-                        _ctl('estado').text = v;
-                        _cargarCiudades(v);
-                      }),
-                    ),
-                  if (_municipioDelCp == null || _cambiarUbicacion)
-                    _campo(
-                      'municipio',
-                      _mexico ? 'Municipio o alcaldía' : 'Ciudad',
-                      ReglasRegistro.obligatorio(),
-                      max: 100,
-                      sufijo: _botonLista(
-                        _mexico ? 'Municipio o localidad' : 'Ciudad',
-                        _mexico ? _ciudades : {..._lugaresCp, ..._ciudades}.toList(),
-                        (v) => _ctl('municipio').text = v,
+                  if (_municipioDelCp == null)
+                    SizedBox(
+                      width: _anchoCompleto,
+                      child: Text(
+                        'El estado y el municipio se llenan con su código postal.',
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
-                  if (_mexico && _lugaresCp.isNotEmpty && !_coloniaOtra)
+                  if (_lugaresCp.isNotEmpty && !_coloniaOtra)
                     _desplegable(
                       'Colonia',
                       _lugaresCp.contains(_v('colonia')) ? _v('colonia') : null,
@@ -1039,8 +974,8 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
                         }
                       },
                     )
-                  else
-                    _campo('colonia', _mexico ? 'Colonia' : 'Barrio o colonia', ReglasRegistro.obligatorio(), max: 100),
+                  else if (_municipioDelCp != null)
+                    _campo('colonia', 'Colonia', ReglasRegistro.obligatorio(), max: 100),
                   _campo('calle', 'Calle', ReglasRegistro.obligatorio(3), max: 100),
                   _campo('numExt', 'Número exterior', ReglasRegistro.obligatorio(), max: 20),
                   _campo('numInt', 'Número interior', (_) => null, opcional: true, max: 20),
@@ -1057,23 +992,11 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
                   if (_ocupacion == 'Otra')
                     _campo('ocupacionOtra', 'Escriba su ocupación', ReglasRegistro.obligatorio(2), max: 100),
                   _campo('empresa', 'Empresa', ReglasRegistro.obligatorio(2), max: 100),
-                  _desplegable('Rango de ingreso mensual', _rangoIngreso, _personales.rangosIngreso, (v) {
-                    _rangoIngreso = v;
-                    _ctl('ingreso').clear();
-                  }),
-                  if (_rangoIngreso != null)
-                    _campo(
-                      'ingreso',
-                      '¿Cuánto gana al mes? (MXN)',
-                      (v) => ReglasRegistro.ingresoEnRango(v.trim(), _rangoIngreso!),
-                      teclado: const TextInputType.numberWithOptions(decimal: true),
-                      formato: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
-                      ayuda: ReglasRegistro.textoRango(_rangoIngreso!),
-                    ),
+                  _desplegable('Rango de ingreso mensual', _rangoIngreso, _personales.rangosIngreso, (v) => _rangoIngreso = v),
                   SizedBox(
                     width: _anchoCompleto,
                     child: Text(
-                      'En un mes no podrá depositar a su cuenta más de lo que gana.',
+                      'En un mes podrá depositar a su cuenta hasta el tope del rango que elija.',
                       style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ),

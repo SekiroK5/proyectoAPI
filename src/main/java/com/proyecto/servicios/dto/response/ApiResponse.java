@@ -41,4 +41,9 @@ public class ApiResponse<T> extends GenericResponse {
     public static <T> ApiResponse<T> error(HttpStatus status, String mensaje) {
         return new ApiResponse<>(CODIGO_ERROR, mensaje, null, status);
     }
+
+    /** Error que ademas devuelve datos (p. ej. el ticket de un pago rechazado). */
+    public static <T> ApiResponse<T> error(HttpStatus status, String mensaje, T datos) {
+        return new ApiResponse<>(CODIGO_ERROR, mensaje, datos, status);
+    }
 }

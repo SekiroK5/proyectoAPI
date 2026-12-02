@@ -360,7 +360,25 @@ public class EnvioCorreo {
         return filas;
     }
 
-    static String importe(BigDecimal monto) {
+    // ---- Comprobante para la app: mismo ticket que el correo (HTML, titulo, fecha y renglones) ----
+
+    public static String comprobanteHtml(TicketPago.Ticket t) {
+        return htmlTicket(t, VistaTicket.de(t.estatus()));
+    }
+
+    public static String tituloComprobante(EstatusTransaccion estatus) {
+        return VistaTicket.de(estatus).titulo();
+    }
+
+    public static String fechaComprobante(java.time.LocalDateTime fecha) {
+        return fecha == null ? "" : FECHA_TICKET.format(fecha);
+    }
+
+    public static List<String[]> filasComprobante(TicketPago.Ticket t) {
+        return renglones(t);
+    }
+
+    public static String importe(BigDecimal monto) {
         return monto == null ? "" : NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX")).format(monto);
     }
 

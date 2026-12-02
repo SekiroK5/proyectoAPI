@@ -79,6 +79,11 @@ public class TicketPago {
         }
     }
 
+    /** Ticket de una transaccion (el mismo que se manda por correo), para el comprobante en la app. */
+    public Ticket ticket(Transaccion tx) {
+        return armar(tx);
+    }
+
     Ticket armar(Transaccion tx) {
         Cliente cliente = tx.getCuenta().getCliente();
         Optional<ProductoDto> producto = buscarProducto(tx);

@@ -358,6 +358,8 @@ legend { font-family: var(--fuente-titulos); font-weight: 700; padding: 0; margi
 .resultado-icono.exito { background: var(--exito-suave); color: var(--exito); }
 .resultado-icono.error { background: var(--error-suave); color: var(--error); }
 .resultado-icono.pendiente { background: var(--pendiente-suave); color: var(--pendiente); }
+.comprobante { display: flex; flex-direction: column; gap: .9rem; margin-top: .5rem; }
+.comprobante iframe { width: 100%; border: 1px solid var(--borde); border-radius: 12px; background: #eef1f6; display: block; }
 .detalle-tx { display: flex; flex-direction: column; gap: 1.15rem; }
 .detalle-encabezado { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .detalle-encabezado > div { flex: 1; min-width: 160px; }

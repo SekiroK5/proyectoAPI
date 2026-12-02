@@ -108,6 +108,10 @@ class Servicios {
   Future<Respuesta<Transaccion>> detalle(int id) =>
       _datos('POST', '/api/v1/transaccion/detalle', {'id': id}, Transaccion.fromJson);
 
+  /// Comprobante igual al ticket del correo (datos y HTML) para mostrarlo y descargarlo.
+  Future<Respuesta<Comprobante>> comprobante(int id) =>
+      _datos('POST', '/api/v1/transaccion/comprobante', {'id': id}, Comprobante.fromJson);
+
   // ---------- Cuenta ----------
 
   Future<Respuesta<Cuenta>> cuenta(String numeroCuenta) =>

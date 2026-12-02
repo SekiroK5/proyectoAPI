@@ -441,6 +441,10 @@ class SendTxHandlerTest {
 
         assertThat(res.getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(res.getMensaje()).contains("Código de rechazo: -1").doesNotContain("XYZ", "GP-", "13");
+        // El rechazo trae los datos para mostrar el ticket en la misma pantalla
+        assertThat(res.getDatos()).isNotNull();
+        assertThat(res.getDatos().getEstatus()).isEqualTo(EstatusTransaccion.RECHAZADA);
+        assertThat(res.getDatos().getNumAutorizacion()).isEqualTo("-1");
     }
 
     @Test

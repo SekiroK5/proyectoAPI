@@ -3,7 +3,7 @@ import type { ChangeEvent, ReactNode, SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, mensajeDeError } from '../api/cliente'
 import { auth, catalogos, clientes } from '../api/servicios'
-import type { AltaCliente, CatalogosPersonales, Pais } from '../api/tipos'
+import type { AltaCliente, CatalogosPersonales } from '../api/tipos'
 import { Aviso, CampoContrasena, Pasos } from '../components/Comunes'
 import { Icono } from '../components/Iconos'
 import { PantallaAcceso } from '../components/PantallaAcceso'
@@ -13,7 +13,7 @@ const VACIO = {
   nombre: '', segundoNombre: '', apellidoPaterno: '', apellidoMaterno: '', fechaNacimiento: '',
   curp: '', rfc: '', curpFin: '', rfcHomoclave: '', curpManual: '', rfcManual: '', entidad: '', sexo: 'M', nacionalidad: 'Mexicana', nacionalidadOtra: '', estadoCivil: 'SOLTERO',
   correoElectronico: '', nombreUsuario: '', contrasena: '', confirmar: '',
-  telefonoMovil: '', telefonoAlternativo: '', ocupacion: '', ocupacionOtra: '', empresa: '', rangoIngreso: '', ingresoMensual: '',
+  telefonoMovil: '', telefonoAlternativo: '', ocupacion: '', ocupacionOtra: '', empresa: '', rangoIngreso: '',
   calle: '', numeroExterior: '', numeroInterior: '', colonia: '', municipio: '', estado: '', codigoPostal: '',
   paisCodigo: 'MX', pais: 'México',
 }
@@ -147,7 +147,6 @@ const REGLAS: Partial<Record<Campo, (f: Formulario) => string | undefined>> = {
     if (error) return error
     return f.telefonoAlternativo && f.telefonoAlternativo === f.telefonoMovil ? 'Debe ser distinto del teléfono móvil.' : undefined
   },
-  paisCodigo: (f) => (f.paisCodigo ? undefined : 'Seleccione su país.'),
   codigoPostal: (f) => {
     if (!f.codigoPostal) return 'Obligatorio.'
     if (f.paisCodigo === 'MX') {
@@ -155,8 +154,9 @@ const REGLAS: Partial<Record<Campo, (f: Formulario) => string | undefined>> = {
     }
     return CP_GENERAL.test(f.codigoPostal) ? undefined : 'De 3 a 10 letras o números.'
   },
-  estado: (f) => reglaObligatorio()(f.estado),
-  municipio: (f) => reglaObligatorio()(f.municipio),
+  // Estado y municipio no se escriben: salen del código postal
+  estado: (f) => (f.estado ? undefined : 'Se llena con su código postal.'),
+  municipio: (f) => (f.municipio ? undefined : 'Se llena con su código postal.'),
   colonia: (f) => reglaObligatorio()(f.colonia),
   calle: (f) => reglaObligatorio(3)(f.calle),
   numeroExterior: (f) => reglaObligatorio()(f.numeroExterior),
@@ -164,15 +164,6 @@ const REGLAS: Partial<Record<Campo, (f: Formulario) => string | undefined>> = {
   ocupacionOtra: (f) => (f.ocupacion === 'Otra' ? reglaObligatorio(2)(f.ocupacionOtra) : undefined),
   empresa: (f) => reglaObligatorio(2)(f.empresa),
   rangoIngreso: (f) => (f.rangoIngreso ? undefined : 'Seleccione el rango de lo que gana al mes.'),
-  ingresoMensual: (f) => {
-    if (!f.rangoIngreso) return undefined
-    if (!f.ingresoMensual) return 'Escriba cuánto gana al mes.'
-    if (!/^\d{1,10}(\.\d{1,2})?$/.test(f.ingresoMensual)) return 'Solo números, con máximo 2 decimales.'
-    const { minimo, maximo } = limitesRango(f.rangoIngreso)
-    const ingreso = Number(f.ingresoMensual)
-    if (ingreso < minimo) return `Según el rango que eligió, no puede ser menos de ${pesos(minimo)}.`
-    return ingreso > maximo ? `Según el rango que eligió, no puede ser más de ${pesos(maximo)}.` : undefined
-  },
 }
 
 const TITULOS = ['Datos personales', 'Acceso y contacto', 'Domicilio', 'Información laboral']
@@ -180,8 +171,8 @@ const CAMPOS_PASO: Campo[][] = [
   ['nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'fechaNacimiento', 'entidad', 'curpFin', 'curp', 'rfcHomoclave', 'rfc',
     'nacionalidad', 'nacionalidadOtra'],
   ['correoElectronico', 'nombreUsuario', 'contrasena', 'confirmar', 'telefonoMovil', 'telefonoAlternativo'],
-  ['paisCodigo', 'codigoPostal', 'estado', 'municipio', 'colonia', 'calle', 'numeroExterior'],
-  ['ocupacion', 'ocupacionOtra', 'empresa', 'rangoIngreso', 'ingresoMensual'],
+  ['codigoPostal', 'estado', 'municipio', 'colonia', 'calle', 'numeroExterior'],
+  ['ocupacion', 'ocupacionOtra', 'empresa', 'rangoIngreso'],
 ]
 
 /** Color de la barra de fuerza según cuántos requisitos cumple la contraseña. */
@@ -191,22 +182,6 @@ function colorDeFuerza(cumplidos: number): string {
 }
 
 const OTRO = '__otro__'
-
-/** Límites del rango de ingreso (mismas reglas que la API): $1 en el primero y "Más de $100,000" sin tope. */
-function limitesRango(tope: string): { minimo: number; maximo: number } {
-  const t = Number(tope)
-  if (t >= 1000000) return { minimo: 100001, maximo: Number.POSITIVE_INFINITY }
-  return { minimo: t === 10000 ? 1 : t - 9999, maximo: t }
-}
-
-function pesos(valor: number): string {
-  return valor.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
-}
-
-function textoRango(tope: string): string {
-  const { minimo, maximo } = limitesRango(tope)
-  return Number.isFinite(maximo) ? `Entre ${pesos(minimo)} y ${pesos(maximo)}.` : `${pesos(minimo)} o más.`
-}
 
 /** Opciones de una lista; si el valor actual no viene en ella (p. ej. lo dio el código postal), se agrega. */
 function opcionesCon(lista: string[], actual: string): { valor: string; texto: string }[] {
@@ -228,17 +203,13 @@ export function Registro() {
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [personales, setPersonales] = useState<CatalogosPersonales>(PERSONALES_BASE)
-  const [paises, setPaises] = useState<Pais[] | null>(null)
   const [estados, setEstados] = useState<string[]>([])
-  const [ciudades, setCiudades] = useState<string[]>([])
   const [lugaresCp, setLugaresCp] = useState<string[]>([])
   const [avisoCp, setAvisoCp] = useState<{ tipo: 'info' | 'pendiente'; texto: string } | null>(null)
   const [disponibilidad, setDisponibilidad] = useState<Partial<Record<CampoUnico, EstadoDisponible>>>({})
   const [mensajesUnicos, setMensajesUnicos] = useState<Partial<Record<CampoUnico, string>>>({})
   /** Municipio que dio el código postal (catálogo SEPOMEX): estado y municipio se llenan solos. */
   const [municipioDelCp, setMunicipioDelCp] = useState<string | null>(null)
-  const [cambiarUbicacion, setCambiarUbicacion] = useState(false)
-  const [municipioOtro, setMunicipioOtro] = useState(false)
   const [coloniaOtra, setColoniaOtra] = useState(false)
 
   // CURP y RFC: la parte que se deduce de los datos se calcula sola; la persona completa el resto
@@ -251,10 +222,9 @@ export function Registro() {
   const curpFinal = f.curpManual ? f.curp : curpPrefijo ? curpPrefijo + f.curpFin : ''
   const rfcFinal = f.rfcManual ? f.rfc : rfcPrefijo ? rfcPrefijo + f.rfcHomoclave : ''
 
-  // Catálogos al abrir la pantalla; si fallan, se usan los de respaldo y el país se escribe a mano
+  // Catálogos al abrir la pantalla; si fallan, se usan los de respaldo
   useEffect(() => {
     catalogos.personales().then((r) => r.datos && setPersonales(r.datos)).catch(() => undefined)
-    catalogos.paises().then((r) => setPaises(r.datos ?? null)).catch(() => setPaises(null))
   }, [])
 
   // Estados del país elegido
@@ -264,21 +234,12 @@ export function Registro() {
     catalogos.estados(f.paisCodigo).then((r) => setEstados(r.datos ?? [])).catch(() => setEstados([]))
   }, [f.paisCodigo])
 
-  // Ciudades o municipios del estado elegido (solo si el estado es uno del catálogo)
-  const estadoDelCatalogo = estados.find((e) => normal(e) === normal(f.estado))
-  useEffect(() => {
-    setCiudades([])
-    if (!estadoDelCatalogo) return
-    catalogos.ciudades(f.paisCodigo, estadoDelCatalogo).then((r) => setCiudades(r.datos ?? [])).catch(() => setCiudades([]))
-  }, [f.paisCodigo, estadoDelCatalogo])
-
   // Búsqueda del código postal: llena el estado y sugiere colonias (México) o ciudades (otros países)
   const cpCompleto = !REGLAS.codigoPostal!(f)
   useEffect(() => {
     setLugaresCp([])
     setAvisoCp(null)
     setMunicipioDelCp(null)
-    setCambiarUbicacion(false)
     setColoniaOtra(false)
     if (!cpCompleto) return
     const t = setTimeout(() => {
@@ -309,7 +270,7 @@ export function Registro() {
         })
         .catch((err) => {
           const noEncontrado = err instanceof ApiError && err.status === 404
-          setAvisoCp({ tipo: 'pendiente', texto: noEncontrado ? 'No encontramos ese código postal; escriba la dirección a mano.' : mensajeDeError(err) })
+          setAvisoCp({ tipo: 'pendiente', texto: noEncontrado ? 'No encontramos ese código postal en México; revíselo.' : mensajeDeError(err) })
         })
     }, 400)
     return () => clearTimeout(t)
@@ -352,8 +313,10 @@ export function Registro() {
       if (disponibilidad[unico] === 'ocupado') e[campoDe[unico]] = MENSAJE_OCUPADO[unico]
       if (disponibilidad[unico] === 'invalido') e[campoDe[unico]] = mensajesUnicos[unico]
     }
+    // El domicilio sale del código postal: si no se encuentra, no se puede continuar
+    if (avisoCp?.tipo === 'pendiente') e.codigoPostal = avisoCp.texto
     return e
-  }, [f, curpPrefijo, rfcPrefijo, curpFinal, rfcFinal, disponibilidad, mensajesUnicos])
+  }, [f, curpPrefijo, rfcPrefijo, curpFinal, rfcFinal, disponibilidad, mensajesUnicos, avisoCp])
 
   // Revisión en vivo (al dejar de escribir) de que correo, usuario, CURP y RFC no estén registrados
   const valoresUnicos: Record<CampoUnico, string | null> = {
@@ -379,13 +342,6 @@ export function Registro() {
     asignar(campo, transformar ? transformar(e.target.value) : e.target.value)
   const digitos = (max: number) => (v: string) => v.replace(/\D/g, '').slice(0, max)
   const mayusculas = (v: string) => v.toUpperCase().replace(/\s/g, '')
-
-  function cambiarPais(e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    const codigo = e.target.value
-    const nombre = paises?.find((p) => p.codigo === codigo)?.nombre ?? ''
-    setF((a) => ({ ...a, paisCodigo: codigo, pais: nombre, codigoPostal: '', estado: '', municipio: '', colonia: '' }))
-    marcar('paisCodigo')
-  }
 
   /** Disponibilidad que se muestra bajo un campo (correo, usuario, CURP o RFC). */
   const estadoUnico = (c: Campo): EstadoDisponible | undefined => {
@@ -429,7 +385,6 @@ export function Registro() {
       telefonoAlternativo: f.telefonoAlternativo || undefined,
       ocupacion: f.ocupacion === 'Otra' ? f.ocupacionOtra.trim() : f.ocupacion,
       empresa: f.empresa.trim(),
-      ingresoMensual: Number(f.ingresoMensual),
       rangoIngreso: Number(f.rangoIngreso),
       domicilio: {
         calle: f.calle.trim(),
@@ -439,7 +394,7 @@ export function Registro() {
         municipio: f.municipio.trim(),
         estado: f.estado.trim(),
         codigoPostal: f.codigoPostal.trim().toUpperCase(),
-        pais: f.pais.trim() || 'México',
+        pais: 'México',
       },
     }
     try {
@@ -484,7 +439,6 @@ export function Registro() {
   const comoOpciones = (lista: string[]) => lista.map((v) => ({ valor: v, texto: v }))
   const deMexico = f.paisCodigo === 'MX'
   const sugerenciasColonia = deMexico ? lugaresCp : []
-  const sugerenciasMunicipio = deMexico ? ciudades : [...new Set([...lugaresCp, ...ciudades])]
   const cumplidos = REQUISITOS.filter((r) => r.cumple(f.contrasena)).length
   const colorFuerza = colorDeFuerza(cumplidos)
   let textoEnviar = enviando ? 'Creando cuenta…' : 'Crear cuenta'
@@ -565,33 +519,26 @@ export function Registro() {
           <fieldset>
             <legend>Domicilio</legend>
             <div className="rejilla-campos">
-              {paises
-                ? seleccion('paisCodigo', 'País', paises.map((p) => ({ valor: p.codigo, texto: p.nombre })), cambiarPais)
-                : campo('pais', 'País', { maxLength: 50 })}
-              {campo('codigoPostal', 'Código postal',
-                { inputMode: deMexico ? 'numeric' : 'text', maxLength: deMexico ? 5 : 10, autoComplete: 'postal-code' },
-                deMexico ? '5 dígitos: llenamos el estado y las colonias.' : 'Lo usamos para sugerir su ciudad.',
-                deMexico ? digitos(5) : (v) => v.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 10))}
-              {municipioDelCp && !cambiarUbicacion ? (
+              <label className="campo">
+                País
+                <input value="México" readOnly disabled aria-describedby="ayuda-pais" />
+                <span id="ayuda-pais" className="ayuda-campo">Su domicilio debe estar en México.</span>
+              </label>
+              {campo('codigoPostal', 'Código postal', { inputMode: 'numeric', maxLength: 5, autoComplete: 'postal-code' },
+                '5 dígitos: llenamos el estado, el municipio y las colonias.', digitos(5))}
+              {municipioDelCp ? (
                 <div className="ubicacion-cp">
                   <span className="ubicacion-icono" aria-hidden="true"><Icono nombre="check" tamanio={18} /></span>
                   <div>
                     <span className="tenue chico">Municipio y estado de su código postal</span>
                     <strong>{f.municipio}, {f.estado}</strong>
                   </div>
-                  <button type="button" className="boton fantasma chico" onClick={() => setCambiarUbicacion(true)}>Cambiar</button>
                 </div>
               ) : (
-                <>
-                  {estados.length
-                    ? seleccion('estado', deMexico ? 'Estado' : 'Estado o provincia', opcionesCon(estados, f.estado))
-                    : campo('estado', deMexico ? 'Estado' : 'Estado o provincia', { maxLength: 100, autoComplete: 'address-level1' })}
-                  {sugerenciasMunicipio.length && !municipioOtro
-                    ? seleccion('municipio', deMexico ? 'Municipio o alcaldía' : 'Ciudad',
-                      [...opcionesCon(sugerenciasMunicipio, f.municipio), { valor: OTRO, texto: 'Otro (escribirlo)…' }],
-                      (e) => (e.target.value === OTRO ? (setMunicipioOtro(true), asignar('municipio', '')) : asignar('municipio', e.target.value)))
-                    : campo('municipio', deMexico ? 'Municipio o alcaldía' : 'Ciudad', { maxLength: 100, autoComplete: 'address-level2' })}
-                </>
+                <p className="tenue chico" style={{ gridColumn: '1 / -1', margin: 0 }}>
+                  {visible('estado') ? <span className="error-campo">Escriba su código postal para llenar el estado y el municipio.</span>
+                    : 'El estado y el municipio se llenan con su código postal.'}
+                </p>
               )}
               {deMexico && sugerenciasColonia.length > 0 && !coloniaOtra
                 ? seleccion('colonia', 'Colonia', [...opcionesCon(sugerenciasColonia, f.colonia), { valor: OTRO, texto: 'Mi colonia no aparece (escribirla)…' }],
@@ -613,11 +560,9 @@ export function Registro() {
               {f.ocupacion === 'Otra' && campo('ocupacionOtra', 'Escriba su ocupación', { maxLength: 100 })}
               {campo('empresa', 'Empresa', { maxLength: 100 })}
               {seleccion('rangoIngreso', 'Rango de ingreso mensual', personales.rangosIngreso ?? PERSONALES_BASE.rangosIngreso!,
-                (e) => { asignar('rangoIngreso', e.target.value); setF((a) => ({ ...a, ingresoMensual: '' })) })}
-              {f.rangoIngreso && campo('ingresoMensual', '¿Cuánto gana al mes? (MXN)', { inputMode: 'decimal', maxLength: 13 },
-                textoRango(f.rangoIngreso), (v) => v.replace(/[^\d.]/g, ''))}
+                (e) => asignar('rangoIngreso', e.target.value))}
               <p className="tenue chico" style={{ gridColumn: '1 / -1', margin: 0 }}>
-                En un mes no podrá depositar a su cuenta más de lo que gana.
+                En un mes podrá depositar a su cuenta hasta el tope del rango que elija.
               </p>
             </div>
           </fieldset>

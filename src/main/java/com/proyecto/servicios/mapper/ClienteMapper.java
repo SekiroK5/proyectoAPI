@@ -45,7 +45,9 @@ public final class ClienteMapper {
         c.setTelefonoAlternativo(req.getTelefonoAlternativo());
         c.setOcupacion(req.getOcupacion().trim());
         c.setEmpresa(req.getEmpresa().trim());
-        c.setIngresoMensual(req.getIngresoMensual().setScale(2, RoundingMode.HALF_UP));
+        // Sin ingreso exacto se guarda el tope del rango elegido (sirve de limite mensual de depositos)
+        java.math.BigDecimal ingreso = req.getIngresoMensual() != null ? req.getIngresoMensual() : req.getRangoIngreso();
+        c.setIngresoMensual(ingreso.setScale(2, RoundingMode.HALF_UP));
         c.setDomicilio(aEntidad(req.getDomicilio()));
         return c;
     }

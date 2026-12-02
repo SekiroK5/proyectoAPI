@@ -131,8 +131,7 @@ public class ClienteCreateRequest {
     @Size(max = 100, message = "La empresa no puede exceder 100 caracteres.")
     private String empresa;
 
-    @Schema(example = "25000.00")
-    @NotNull(message = "El ingreso mensual es obligatorio.")
+    @Schema(description = "Opcional: si no se envía se toma el tope del rango elegido (límite mensual de depósitos)", example = "25000.00")
     @DecimalMin(value = "0.00", inclusive = false, message = "El ingreso mensual debe ser mayor a cero.")
     @Digits(integer = 10, fraction = 2, message = "El ingreso mensual admite máximo 10 enteros y 2 decimales.")
     private BigDecimal ingresoMensual;
@@ -155,6 +154,13 @@ public class ClienteCreateRequest {
     public boolean isIngresoDentroDelRango() {
         return rangoIngreso == null || ingresoMensual == null
                 || com.proyecto.servicios.validation.RangosIngreso.dentro(rangoIngreso, ingresoMensual);
+    }
+
+    /** El rango debe ser uno del catalogo (GET /api/v1/catalogos/personales → rangosIngreso). */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @jakarta.validation.constraints.AssertTrue(message = "Seleccione un rango de ingreso válido.")
+    public boolean isRangoIngresoValido() {
+        return rangoIngreso == null || com.proyecto.servicios.validation.RangosIngreso.esRango(rangoIngreso);
     }
 
     // ---------------- Normalizacion de entrada ----------------

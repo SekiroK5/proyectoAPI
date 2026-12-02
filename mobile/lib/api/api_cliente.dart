@@ -7,10 +7,13 @@ import '../config.dart';
 
 /// Error de la API con su codigo HTTP y el mensaje (ya pensado para el usuario) que manda el servidor.
 class ApiException implements Exception {
-  ApiException(this.status, this.mensaje);
+  ApiException(this.status, this.mensaje, [this.datos]);
 
   final int status;
   final String mensaje;
+
+  /// Datos que la API manda junto con el error (p. ej. el ticket de un pago rechazado).
+  final Object? datos;
 
   /// Mensaje con el que la API responde 401 cuando falta el token o ya no es valido.
   static const _sesionRequerida = 'Se requiere iniciar sesión';
@@ -104,7 +107,7 @@ class ApiCliente {
       final mensaje = json is Map && json['mensaje'] is String
           ? json['mensaje'] as String
           : 'Error ${respuesta.statusCode} del servidor.';
-      final error = ApiException(respuesta.statusCode, mensaje);
+      final error = ApiException(respuesta.statusCode, mensaje, json is Map ? json['datos'] : null);
       if (error.sesionVencida) {
         // Token de acceso vencido: se renueva una vez y se repite la peticion
         if (!reintento && await renovarSesion()) {

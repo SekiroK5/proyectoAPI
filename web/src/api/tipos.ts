@@ -84,6 +84,24 @@ export type EstatusTransaccion =
   | 'PENDIENTE_CONFIRMACION'
   | 'REVISION_MANUAL'
 
+/** Comprobante de un pago: el mismo ticket que se manda por correo (POST /api/v1/transaccion/comprobante). */
+export interface Comprobante {
+  titulo: string
+  estatus: EstatusTransaccion
+  monto: number
+  importe: string
+  servicio: string
+  producto: string
+  fecha: string
+  motivo?: string
+  importeDevuelto: boolean
+  filas: { etiqueta: string; valor: string }[]
+  leyenda?: string
+  upc: string
+  html: string
+  nombreArchivo: string
+}
+
 export interface Transaccion {
   id: number
   upc: string
@@ -146,7 +164,7 @@ export interface AltaCliente {
   telefonoAlternativo?: string
   ocupacion: string
   empresa: string
-  ingresoMensual: number
+  ingresoMensual?: number
   /** Tope del rango de ingreso elegido; el ingreso real debe caer dentro de él. */
   rangoIngreso: number
   domicilio: {

@@ -73,26 +73,23 @@ void main() {
     await tester.tap(find.text('Bellavista').last);
     await tester.pumpAndSettle();
 
-    // Cambiar: estado y municipio editables (municipio con el valor del codigo postal)
-    await tester.tap(find.text('Cambiar'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('ubicacion-cp')), findsNothing);
-    expect(find.widgetWithText(TextFormField, 'León'), findsOneWidget);
+    // El pais es fijo (Mexico) y estado y municipio no se editan: salen del codigo postal
+    expect(find.text('México'), findsOneWidget);
+    expect(find.text('Cambiar'), findsNothing);
+    expect(find.widgetWithText(TextFormField, 'Estado'), findsNothing);
   });
 
-  testWidgets('ingreso: primero el rango y despues cuanto gana, dentro del rango', (tester) async {
+  testWidgets('ingreso: solo se elige el rango, sin escribir cuanto gana', (tester) async {
     await _abrir(tester, 3);
 
-    expect(find.text('¿Cuánto gana al mes? (MXN)'), findsNothing);
     await tester.tap(find.text('Rango de ingreso mensual'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(r'$20,001 a $30,000').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('¿Cuánto gana al mes? (MXN)'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('campo-ingreso')), '15000');
-    await tester.pumpAndSettle();
-    expect(find.text(r'Según el rango que eligió, no puede ser menos de $20,001.'), findsOneWidget);
+    expect(find.text(r'$20,001 a $30,000'), findsOneWidget);
+    expect(find.text('¿Cuánto gana al mes? (MXN)'), findsNothing);
+    expect(find.byKey(const Key('campo-ingreso')), findsNothing);
   });
 
   testWidgets('contrasena: el ojo muestra y oculta lo escrito', (tester) async {

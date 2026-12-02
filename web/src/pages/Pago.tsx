@@ -7,7 +7,7 @@ import type { Producto, Transaccion, Verificacion } from '../api/tipos'
 import { Aviso, CampoCodigo, CodigoPorCorreo, Cargando, Logo, Pasos, agruparCuenta, dinero } from '../components/Comunes'
 import { Icono } from '../components/Iconos'
 import type { NombreIcono } from '../components/Iconos'
-import { DetalleTransaccion } from '../components/DetalleTransaccion'
+import { Comprobante } from '../components/Comprobante'
 import { useSesion } from '../sesion/Sesion'
 
 type Paso = 'datos' | 'resumen' | 'resultado'
@@ -26,7 +26,7 @@ const VISTA_RESULTADO: Record<'exito' | 'pendiente' | 'rechazo', { clase: string
 type Resultado =
   | { tipo: 'exito'; tx: Transaccion; mensaje: string }
   | { tipo: 'pendiente'; tx: Transaccion; mensaje: string }
-  | { tipo: 'rechazo'; mensaje: string }
+  | { tipo: 'rechazo'; mensaje: string; tx?: Transaccion }
 
 /** Lo que distingue a cada producto para pedir sus datos. */
 interface Tipo {
@@ -137,7 +137,9 @@ export function Pago() {
         setError(err.message)
         setCodigo('')
       } else {
-        setResultado({ tipo: 'rechazo', mensaje: mensajeDeError(err) })
+        // Si GestoPago lo rechazó, la API manda la transacción: se muestra su ticket aquí mismo
+        const tx = err instanceof ApiError && (err.datos as Transaccion | undefined)?.upc ? (err.datos as Transaccion) : undefined
+        setResultado({ tipo: 'rechazo', mensaje: mensajeDeError(err), tx })
         setPaso('resultado')
       }
     } finally {
@@ -350,7 +352,8 @@ function VistaResultado({ resultado, leyenda, alReintentar }: Readonly<{ resulta
           {resultado.tipo === 'pendiente' && ' Consulte el estatus en su historial.'}
         </p>
       </div>
-      {'tx' in resultado && <DetalleTransaccion tx={resultado.tx} leyenda={leyenda} />}
+      {/* El mismo comprobante que llega por correo, con motivo, código de rechazo y leyenda */}
+      {resultado.tx && <Comprobante tx={resultado.tx} leyenda={leyenda} />}
       <div className="acciones" style={{ marginTop: '1.25rem' }}>
         {resultado.tipo === 'rechazo' && /saldo insuficiente/i.test(resultado.mensaje) && (
           <Link className="boton" to="/cuenta">Depositar a mi cuenta</Link>
